@@ -1,6 +1,5 @@
 import type { Metadata, Viewport } from "next";
 import ContextFile from "@/lib/ContextFile";
-import ScrollSmoother from "@/lib/ScrollSmooy";
 import "./globals.css";
 
 export const metadata: Metadata = {
