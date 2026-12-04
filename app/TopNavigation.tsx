@@ -17,6 +17,7 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import type { WorkspaceProfile } from "./WorkspaceProfileContext";
+import { getRoleDestinationWithUserId } from "@/lib/role-routing";
 import { supabase } from "@/lib/supabase-client";
 import {
   getServerThemeSnapshot,
@@ -32,18 +33,14 @@ const navigation = [
   { href: "/settings", label: "Settings", icon: Settings },
 ] as const;
 
-const portalLinks = [
-  { href: "/", label: "Customer portal" },
-  { href: "/user", label: "User portal" },
-  { href: "/admin", label: "Admin portal" },
-] as const;
-
 export default function TopNavigation({
   profile = null,
   role = null,
+  userId,
 }: {
   profile?: WorkspaceProfile | null;
   role?: string | null;
+  userId?: string;
 }) {
   const pathname = usePathname();
   const router = useRouter();
@@ -109,14 +106,26 @@ export default function TopNavigation({
     .slice(0, 2)
     .map((part) => part[0]?.toUpperCase())
     .join("");
-  const showWorkspaceLinks = !role || role === "customer";
+  const showWorkspaceLinks =
+    role === "customer" || (!profile && !role);
+  const currentRoleDestination =
+    userId && (role === "admin" || role === "user")
+      ? getRoleDestinationWithUserId(role, userId)
+      : null;
+  const portalLinks = [
+    { href: "/", label: "ServeNext home" },
+    ...(currentRoleDestination
+      ? [
+          {
+            href: currentRoleDestination,
+            label: role === "admin" ? "Admin portal" : "User portal",
+          },
+        ]
+      : []),
+  ];
   const desktopLinks = showWorkspaceLinks
     ? navigation
-    : portalLinks.filter((link) => link.href !== "/");
-  const visiblePortalLinks =
-    role && role !== "customer"
-      ? portalLinks.filter((link) => link.href !== "/")
-      : portalLinks;
+    : portalLinks;
 
   return (
     <header className="sticky top-0 z-30 border-b border-[var(--border)] bg-[var(--surface)] shadow-sm">
@@ -248,7 +257,7 @@ export default function TopNavigation({
                   </Link>
                 ))}
                 <div className="my-1 border-t border-[var(--border)]" />
-                {visiblePortalLinks.map(({ href, label }) => (
+                {portalLinks.map(({ href, label }) => (
                   <Link
                     aria-current={pathname === href ? "page" : undefined}
                     className="flex items-center justify-between rounded-xl px-3 py-2.5 text-sm text-[var(--muted)] hover:bg-[var(--background)] hover:text-[var(--foreground)]"

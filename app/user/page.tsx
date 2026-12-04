@@ -2,10 +2,14 @@ import { redirect } from "next/navigation";
 import Link from "next/link";
 import { ArrowRight, UserRound } from "lucide-react";
 import { createSupabaseServerClient } from "@/lib/supabase-server";
-import { getRoleDestination } from "@/lib/role-routing";
+import { getRoleDestinationWithUserId } from "@/lib/role-routing";
 import TopNavigation from "../TopNavigation";
 
-export default async function UserPage() {
+type UserPageProps = {
+  searchParams: Promise<{ [key: string]: string | string[] | undefined }>;
+};
+
+export default async function UserPage({ searchParams }: UserPageProps) {
   const supabase = await createSupabaseServerClient();
   const {
     data: { user },
@@ -32,9 +36,14 @@ export default async function UserPage() {
   }
   const role = roleResult.data?.role?.trim().toLowerCase();
   if (role !== "user") {
-    const destination = getRoleDestination(role);
+    const destination = getRoleDestinationWithUserId(role, user.id);
     if (!role) redirect("/");
     redirect(destination ?? "/");
+  }
+  const query = await searchParams;
+  const requestedId = typeof query.id === "string" ? query.id : "";
+  if (requestedId !== user.id) {
+    redirect(getRoleDestinationWithUserId(role, user.id) ?? "/");
   }
   const { data: profile, error: profileError } = profileResult;
   if (profileError) {
@@ -49,14 +58,9 @@ export default async function UserPage() {
     profileImage: profile?.profile_image || null,
   };
 
-  const links = [
-    { href: "/user", title: "User portal", icon: ArrowRight },
-    { href: "/admin", title: "Admin portal", icon: UserRound },
-  ];
-
   return (
     <>
-      <TopNavigation profile={signedInProfile} role={role} />
+      <TopNavigation profile={signedInProfile} role={role} userId={user.id} />
       <main className="min-h-dvh bg-[var(--background)] px-5 py-8 text-[var(--foreground)] sm:px-8 sm:py-12">
       <div className="mx-auto max-w-5xl">
         <section className="mt-8 rounded-3xl border border-[var(--border)] bg-[var(--surface)] p-7 shadow-sm sm:mt-12 sm:p-10">
@@ -72,23 +76,34 @@ export default async function UserPage() {
         </section>
 
         <nav aria-label="User workspace" className="mt-8 grid gap-4 sm:grid-cols-2">
-          {links.map(({ href, title, icon: Icon }) => (
-            <Link
-              className="flex items-center gap-4 rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-5 font-semibold transition hover:border-[var(--brand-primary)] hover:shadow-md"
-              href={href}
-              key={href}
-            >
+          <Link
+            className="flex items-center gap-4 rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-5 font-semibold transition hover:border-[var(--brand-primary)] hover:shadow-md"
+            href="/"
+          >
+            <span className="grid size-11 place-items-center rounded-xl bg-[var(--brand-soft)] text-[var(--brand-deep)] dark:bg-[var(--brand-deep)] dark:text-[var(--brand-accent)]">
+              <ArrowRight aria-hidden="true" size={20} />
+            </span>
+            ServeNext home
+            <ArrowRight
+              aria-hidden="true"
+              className="ml-auto text-[var(--muted)]"
+              size={18}
+            />
+          </Link>
+          <Link
+            className="flex items-center gap-4 rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-5 font-semibold transition hover:border-[var(--brand-primary)] hover:shadow-md"
+            href={`/user?id=${encodeURIComponent(user.id)}`}
+          >
               <span className="grid size-11 place-items-center rounded-xl bg-[var(--brand-soft)] text-[var(--brand-deep)] dark:bg-[var(--brand-deep)] dark:text-[var(--brand-accent)]">
-                <Icon aria-hidden="true" size={20} />
+                <UserRound aria-hidden="true" size={20} />
               </span>
-              {title}
+              User portal
               <ArrowRight
                 aria-hidden="true"
                 className="ml-auto text-[var(--muted)]"
                 size={18}
               />
-            </Link>
-          ))}
+          </Link>
         </nav>
       </div>
       </main>

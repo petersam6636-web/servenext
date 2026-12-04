@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import type { FormEvent } from "react";
 import Link from "next/link";
 import { supabase } from "@/lib/supabase-client";
-import { getRoleDestination } from "@/lib/role-routing";
+import { getRoleDestinationWithUserId } from "@/lib/role-routing";
 import LoadingBars from "../LoadingBars";
 
 type AuthMode = "sign-in" | "sign-up";
@@ -53,7 +53,7 @@ export default function RegisterPage() {
       .maybeSingle();
     if (error) throw error;
 
-    const destination = getRoleDestination(data?.role);
+    const destination = getRoleDestinationWithUserId(data?.role, userId);
     if (!destination) {
       throw new Error("We could not verify your account role. Please try again.");
     }

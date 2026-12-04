@@ -131,6 +131,7 @@ async function AuthenticatedWorkspace({ children }: { children: ReactNode }) {
   return (
     <Workspace
       role={role}
+      userId={user.id}
       profile={{
         fullName:
           profile?.full_name ||

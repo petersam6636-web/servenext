@@ -72,7 +72,7 @@ export default async function Page() {
 
   return (
     <>
-      <TopNavigation profile={signedInProfile} />
+      <TopNavigation profile={signedInProfile} userId={user?.id} />
       <main className="min-h-dvh bg-[var(--background)] px-5 py-8 text-[var(--foreground)] sm:px-8 sm:py-12">
       <div className="mx-auto max-w-5xl">
         <section className="mt-8 rounded-3xl border border-[var(--border)] bg-[var(--surface)] p-7 shadow-sm sm:mt-12 sm:p-10">
@@ -113,18 +113,6 @@ export default async function Page() {
           ))}
         </nav>
 
-        <nav
-          aria-label="Portal views"
-          className="mt-8 flex flex-wrap items-center gap-x-5 gap-y-2 text-sm text-[var(--muted)]"
-        >
-          <span className="font-medium">Switch portal:</span>
-          <Link className="hover:text-[var(--brand-primary)]" href="/user">
-            User
-          </Link>
-          <Link className="hover:text-[var(--brand-primary)]" href="/admin">
-            Admin
-          </Link>
-        </nav>
       </div>
       </main>
     </>

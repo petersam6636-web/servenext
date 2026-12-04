@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import type { NextRequest } from "next/server";
-import { getRoleDestination } from "@/lib/role-routing";
+import { getRoleDestinationWithUserId } from "@/lib/role-routing";
 import { createSupabaseServerClient } from "@/lib/supabase-server";
 
 export async function GET(request: NextRequest) {
@@ -30,7 +30,7 @@ export async function GET(request: NextRequest) {
         .maybeSingle();
       const destination = roleError
         ? null
-        : getRoleDestination(data?.role ?? "customer");
+        : getRoleDestinationWithUserId(data?.role ?? "customer", user.id);
 
       if (destination) {
         return NextResponse.redirect(new URL(destination, requestUrl.origin));
