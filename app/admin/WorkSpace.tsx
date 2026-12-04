@@ -4,7 +4,6 @@
 import {
   useCallback,
   useEffect,
-  useMemo,
   useRef,
   useState,
 } from "react";
@@ -20,7 +19,6 @@ import {
   Loader2,
   MessageCircle,
   Paperclip,
-  Search,
   Send,
   UserRound,
   Users,
@@ -42,11 +40,11 @@ type DatabaseRow = Record<string, unknown>;
 
 interface Contact {
   id: string;
-  userId: string;
   name: string;
   email: string;
   avatar: string | null;
   role: string;
+  recipientIds: string[];
 }
 
 interface ChatMessage {
@@ -58,6 +56,8 @@ interface ChatMessage {
   pdfUrl: string | null;
   attachmentKind: "image" | "pdf" | "file" | null;
   isRead: boolean | null;
+  readCount: number;
+  recipientCount: number;
 }
 
 interface AdminDirectMessageWorkspaceProps {
@@ -88,30 +88,6 @@ function readString(
   }
 
   return "";
-}
-
-function getName(
-  row: DatabaseRow | undefined
-): string {
-  if (!row) return "Unknown user";
-
-  const fullName = readString(
-    row,
-    "full_name",
-    "display_name",
-    "name"
-  );
-
-  if (fullName) return fullName;
-
-  const firstName = readString(row, "first_name");
-  const lastName = readString(row, "last_name");
-
-  const combined = [firstName, lastName]
-    .filter(Boolean)
-    .join(" ");
-
-  return combined || readString(row, "email") || "Unknown user";
 }
 
 function formatRole(role: string): string {
@@ -175,6 +151,45 @@ function getAllowedAttachmentType(file: File): string | null {
   return expectedType;
 }
 
+async function getBroadcastRecipientIds(audience: Audience): Promise<string[]> {
+  if (audience === "customer") {
+    const { data, error } = await supabase
+      .from("customers")
+      .select("id,user_id")
+      .not("user_id", "is", null);
+    if (error) throw error;
+
+    return [
+      ...new Set(
+        (data ?? [])
+          .map((row) => row.id)
+          .filter((id): id is string => typeof id === "string" && id.length > 0)
+      ),
+    ];
+  }
+
+  const { data, error } = await supabase.from("roles").select("user_id,role");
+  if (error) throw error;
+
+  const roleRows = (data ?? []) as unknown as DatabaseRow[];
+  const adminIds = new Set(
+    roleRows
+      .filter((row) => readString(row, "role").toLowerCase() === "admin")
+      .map((row) => readString(row, "user_id"))
+      .filter(Boolean)
+  );
+  const recipientIds = new Set<string>();
+
+  for (const row of roleRows) {
+    const userId = readString(row, "user_id");
+    const role = readString(row, "role").toLowerCase();
+    if (!userId || !role || role === "admin" || role === "customer") continue;
+    if (!adminIds.has(userId)) recipientIds.add(userId);
+  }
+
+  return [...recipientIds];
+}
+
 
 /* =========================================================
    AVATAR
@@ -232,7 +247,6 @@ export default function AdminDirectMessageWorkspace({
 
   const [messages, setMessages] = useState<ChatMessage[]>([]);
 
-  const [search, setSearch] = useState("");
   const [draft, setDraft] = useState("");
 
   const [attachment, setAttachment] = useState<File | null>(null);
@@ -252,50 +266,7 @@ export default function AdminDirectMessageWorkspace({
 
 
   /* =======================================================
-     LOAD PROFILES
-
-     Profiles are fetched separately to avoid assuming
-     a PostgREST foreign-key relationship.
-  ======================================================= */
-
-  const loadProfiles = useCallback(
-    async (userIds: string[]): Promise<Map<string, DatabaseRow>> => {
-      const resultMap = new Map<string, DatabaseRow>();
-
-      const uniqueIds = [...new Set(userIds)];
-
-      if (uniqueIds.length === 0) return resultMap;
-
-      const { data, error } = await supabase
-        .from("profiles")
-        .select("user_id,full_name,email,profile_image")
-        .in("user_id", uniqueIds);
-      if (error) throw error;
-
-      const profileRows = (data ?? []) as unknown as DatabaseRow[];
-
-      for (const profile of profileRows) {
-        const id = readString(profile, "id", "user_id");
-
-        if (id) resultMap.set(id, profile);
-      }
-
-      return resultMap;
-    },
-    []
-  );
-
-
-  /* =======================================================
-     LOAD CONTACTS
-
-     Customers:
-     public.customers
-
-     Other platform accounts:
-     public.roles
-
-     Administrators are excluded from the recipient list.
+     LOAD GROUP AUDIENCE
   ======================================================= */
 
   const loadContacts = useCallback(async () => {
@@ -319,7 +290,7 @@ export default function AdminDirectMessageWorkspace({
         throw new Error("Your session changed. Reload the page and try again.");
       }
 
-      const [adminRoleResult, contactsResult] = await Promise.all([
+      const [adminRoleResult, recipientIds] = await Promise.all([
         supabase
           .from("roles")
           .select("user_id")
@@ -327,12 +298,7 @@ export default function AdminDirectMessageWorkspace({
           .eq("role", "admin")
           .limit(1)
           .maybeSingle(),
-        isCustomerChat
-          ? supabase
-              .from("customers")
-              .select("id,user_id,name,email")
-              .not("user_id", "is", null)
-          : supabase.from("roles").select("user_id,role"),
+        getBroadcastRecipientIds(audience),
       ]);
 
       if (adminRoleResult.error) throw adminRoleResult.error;
@@ -342,141 +308,28 @@ export default function AdminDirectMessageWorkspace({
         );
       }
 
-      if (contactsResult.error) throw contactsResult.error;
-
-      let loadedContacts: Contact[] = [];
-
-      /* -----------------------------------------------
-         CUSTOMER CONTACTS
-      ----------------------------------------------- */
-
-      if (isCustomerChat) {
-        const customerRows = (contactsResult.data ?? []) as unknown as DatabaseRow[];
-
-        const linkedCustomers = customerRows.filter(
-          (row) =>
-            readString(row, "id") &&
-            readString(row, "user_id")
-        );
-
-        const profiles = await loadProfiles(
-          linkedCustomers.map((row) =>
-            readString(row, "user_id")
-          )
-        );
-
-        loadedContacts = linkedCustomers.map((customer) => {
-          const userId = readString(customer, "user_id");
-
-          const profile = profiles.get(userId);
-
-          const avatar = readString(
-            profile,
-            "profile_image",
-          );
-
-          return {
-            id: readString(customer, "id"),
-            userId,
-            name:
-              getName(profile) !== "Unknown user"
-                ? getName(profile)
-                : getName(customer),
-            email:
-              readString(profile, "email") ||
-              readString(customer, "email"),
-            avatar: avatar || null,
-            role: "customer",
-          };
-        });
-      }
-
-      /* -----------------------------------------------
-         PLATFORM USERS
-
-         Include every account role except:
-         - admin
-         - customer
-
-         If an account has an admin role, exclude it
-         even when it has another role as well.
-      ----------------------------------------------- */
-
-      else {
-        const roleRows = (contactsResult.data ?? []) as unknown as DatabaseRow[];
-        const adminIds = new Set(
-          roleRows
-            .filter(
-              (row) =>
-                readString(row, "role").toLowerCase() === "admin"
-            )
-            .map((row) => readString(row, "user_id"))
-            .filter(Boolean)
-        );
-
-        const roleMap = new Map<string, string[]>();
-
-        for (const row of roleRows) {
-          const userId = readString(row, "user_id");
-          const role = readString(row, "role").toLowerCase();
-
-          if (!userId || !role) continue;
-
-          if (role === "admin" || role === "customer") {
-            continue;
-          }
-
-          if (adminIds.has(userId)) continue;
-
-          const previous = roleMap.get(userId) ?? [];
-
-          previous.push(role);
-
-          roleMap.set(userId, previous);
-        }
-
-        const userIds = [...roleMap.keys()];
-
-        const profiles = await loadProfiles(userIds);
-
-        loadedContacts = userIds.map((userId) => {
-          const profile = profiles.get(userId);
-
-          const userRoles = roleMap.get(userId) ?? [];
-
-          return {
-            id: userId,
-            userId,
-            name: getName(profile),
-            email: readString(profile, "email"),
-            avatar:
-              readString(profile, "profile_image") || null,
-            role: userRoles.join(", "),
-          };
-        });
-      }
-
-      loadedContacts.sort((a, b) =>
-        a.name.localeCompare(b.name)
-      );
+      const groupName = isCustomerChat ? "All customers" : "All platform users";
+      const loadedContacts: Contact[] = recipientIds.length
+        ? [
+            {
+              id: `all-${audience}`,
+              name: groupName,
+              email: `${recipientIds.length} recipients`,
+              avatar: null,
+              role: "Group conversation",
+              recipientIds,
+            },
+          ]
+        : [];
 
       setContacts(loadedContacts);
-
-      // Keep the current conversation selected after refreshing.
-      setSelectedContact((previous) => {
-        if (!previous) return null;
-
-        return (
-          loadedContacts.find((contact) => contact.id === previous.id) ??
-          null
-        );
-      });
+      setSelectedContact(loadedContacts[0] ?? null);
     } catch (error: unknown) {
       setContactsError(getErrorMessage(error));
     } finally {
       setLoadingContacts(false);
     }
-  }, [authorizedAdminId, isCustomerChat, loadProfiles]);
+  }, [audience, authorizedAdminId, isCustomerChat]);
 
 
   /* =======================================================
@@ -490,20 +343,19 @@ export default function AdminDirectMessageWorkspace({
 
       try {
         let messageRows: DatabaseRow[] = [];
-
         let receiptRows: DatabaseRow[] = [];
 
         if (isCustomerChat) {
           const [messagesResult, receiptsResult] = await Promise.all([
             supabase
               .from("customer_messages")
-              .select("id,content,sender_id,created_at,pdf_image")
-              .eq("customer_id", contact.id)
+              .select("id,content,sender_id,created_at,pdf_image,customer_id")
+              .in("customer_id", contact.recipientIds)
               .order("created_at", { ascending: true }),
             supabase
               .from("customer_message_reads")
-              .select("message_id,is_read,read_at")
-              .eq("customer_id", contact.id),
+              .select("message_id,is_read")
+              .in("customer_id", contact.recipientIds),
           ]);
 
           if (messagesResult.error) throw messagesResult.error;
@@ -515,13 +367,13 @@ export default function AdminDirectMessageWorkspace({
           const [messagesResult, receiptsResult] = await Promise.all([
             supabase
               .from("user_messages")
-              .select("id,content,sender_id,created_at,pdf_image")
-              .eq("user_id", contact.userId)
+              .select("id,content,sender_id,created_at,pdf_image,user_id")
+              .in("user_id", contact.recipientIds)
               .order("created_at", { ascending: true }),
             supabase
               .from("user_message_reads")
-              .select("message_id,is_read,read_at")
-              .eq("user_id", contact.userId),
+              .select("message_id,is_read")
+              .in("user_id", contact.recipientIds),
           ]);
 
           if (messagesResult.error) throw messagesResult.error;
@@ -540,6 +392,7 @@ export default function AdminDirectMessageWorkspace({
           );
         }
 
+        const signedUrls = new Map<string, Promise<string | null>>();
         const formattedMessages: ChatMessage[] = await Promise.all(
           messageRows.map(async (row) => {
             const path = readString(row, "pdf_image");
@@ -553,49 +406,79 @@ export default function AdminDirectMessageWorkspace({
               if (path.startsWith("https://") || path.startsWith("http://")) {
                 pdfUrl = path;
               } else {
-                let { data: signedFile, error: signError } =
-                  await supabase.storage
-                    .from(attachmentBucket)
-                    .createSignedUrl(path, 60 * 60);
+                let signedUrl = signedUrls.get(path);
+                if (!signedUrl) {
+                  signedUrl = (async () => {
+                    let { data: signedFile, error: signError } =
+                      await supabase.storage
+                        .from(attachmentBucket)
+                        .createSignedUrl(path, 60 * 60);
 
-                if (signError && path.startsWith("admin-messages/")) {
-                  const legacyResult = await supabase.storage
-                    .from("docu")
-                    .createSignedUrl(path, 60 * 60);
-                  signedFile = legacyResult.data;
-                  signError = legacyResult.error;
+                    if (signError && path.startsWith("admin-messages/")) {
+                      const legacyResult = await supabase.storage
+                        .from("docu")
+                        .createSignedUrl(path, 60 * 60);
+                      signedFile = legacyResult.data;
+                      signError = legacyResult.error;
+                    }
+
+                    if (signError) throw signError;
+                    return signedFile?.signedUrl ?? null;
+                  })();
+                  signedUrls.set(path, signedUrl);
                 }
-
-                if (signError) throw signError;
-                pdfUrl = signedFile?.signedUrl ?? null;
+                pdfUrl = await signedUrl;
               }
             }
 
             const id = readString(row, "id");
+            const senderId = readString(row, "sender_id");
 
             return {
               id,
               content: readString(row, "content"),
-              senderId: readString(row, "sender_id"),
+              senderId,
               createdAt: readString(row, "created_at"),
               pdfPath: path || null,
               pdfUrl,
               attachmentKind: path ? getAttachmentKind(path) : null,
-              isRead: receiptMap.has(id)
-                ? receiptMap.get(id) ?? null
-                : null,
+              isRead: receiptMap.get(id) ?? false,
+              readCount: receiptMap.get(id) === true ? 1 : 0,
+              recipientCount: 1,
             };
           })
         );
 
-        setMessages(formattedMessages);
+        const groupedMessages = new Map<string, ChatMessage>();
+        for (const message of formattedMessages) {
+          const groupKey =
+            message.senderId === adminId
+              ? JSON.stringify([
+                  message.senderId,
+                  message.createdAt,
+                  message.content,
+                  message.pdfPath,
+                ])
+              : message.id;
+          const existing = groupedMessages.get(groupKey);
+
+          if (existing) {
+            existing.readCount += message.readCount;
+            existing.recipientCount += 1;
+            existing.isRead = existing.readCount === existing.recipientCount;
+          } else {
+            groupedMessages.set(groupKey, { ...message });
+          }
+        }
+
+        setMessages([...groupedMessages.values()]);
       } catch (error: unknown) {
         setMessagesError(getErrorMessage(error));
       } finally {
         setLoadingMessages(false);
       }
     },
-    [isCustomerChat]
+    [adminId, isCustomerChat]
   );
 
 
@@ -630,17 +513,9 @@ export default function AdminDirectMessageWorkspace({
       ? "customer_message_reads"
       : "user_message_reads";
 
-    const participantColumn = isCustomerChat
-      ? "customer_id"
-      : "user_id";
-
-    const participantId = isCustomerChat
-      ? contact.id
-      : contact.userId;
-
     const channel = supabase
       .channel(
-        `admin-chat-${audience}-${participantId}`
+        `admin-chat-${audience}-broadcast`
       )
       .on(
         "postgres_changes",
@@ -648,7 +523,6 @@ export default function AdminDirectMessageWorkspace({
           event: "*",
           schema: "public",
           table: messageTable,
-          filter: `${participantColumn}=eq.${participantId}`,
         },
         () => {
           void loadMessages(contact);
@@ -660,7 +534,6 @@ export default function AdminDirectMessageWorkspace({
           event: "*",
           schema: "public",
           table: receiptTable,
-          filter: `${participantColumn}=eq.${participantId}`,
         },
         () => {
           void loadMessages(contact);
@@ -694,28 +567,6 @@ export default function AdminDirectMessageWorkspace({
       behavior: "smooth",
     });
   }, [messages]);
-
-
-  /* =======================================================
-     SEARCH CONTACTS
-  ======================================================= */
-
-  const filteredContacts = useMemo(() => {
-    const query = search.trim().toLowerCase();
-
-    if (!query) return contacts;
-
-    return contacts.filter((contact) =>
-      [
-        contact.name,
-        contact.email,
-        contact.role,
-      ]
-        .join(" ")
-        .toLowerCase()
-        .includes(query)
-    );
-  }, [contacts, search]);
 
 
   /* =======================================================
@@ -784,6 +635,18 @@ export default function AdminDirectMessageWorkspace({
       : "user_images";
 
     try {
+      const recipientIds = await getBroadcastRecipientIds(audience);
+      if (recipientIds.length === 0) {
+        throw new Error("There are no eligible recipients in this group.");
+      }
+
+      const groupContact: Contact = {
+        ...selectedContact,
+        recipientIds,
+        email: `${recipientIds.length} recipients`,
+      };
+      setSelectedContact(groupContact);
+
       if (attachment) {
         const contentType = getAllowedAttachmentType(attachment);
         if (!contentType) {
@@ -810,25 +673,29 @@ export default function AdminDirectMessageWorkspace({
         content: text,
         pdf_image: uploadedPath,
         sender_id: adminId,
+        created_at: new Date().toISOString(),
       };
 
-      // Save the message under the selected recipient only.
       if (isCustomerChat) {
         const { error } = await supabase
           .from("customer_messages")
-          .insert({
-            ...messagePayload,
-            customer_id: selectedContact.id,
-          });
+          .insert(
+            recipientIds.map((customerId) => ({
+              ...messagePayload,
+              customer_id: customerId,
+            }))
+          );
 
         if (error) throw error;
       } else {
         const { error } = await supabase
           .from("user_messages")
-          .insert({
-            ...messagePayload,
-            user_id: selectedContact.userId,
-          });
+          .insert(
+            recipientIds.map((recipientId) => ({
+              ...messagePayload,
+              user_id: recipientId,
+            }))
+          );
 
         if (error) throw error;
       }
@@ -840,9 +707,13 @@ export default function AdminDirectMessageWorkspace({
         fileInputRef.current.value = "";
       }
 
-      setSuccessMessage("Message sent successfully.");
+      setSuccessMessage(
+        `Message sent to ${recipientIds.length} ${
+          isCustomerChat ? "customers" : "platform users"
+        }.`
+      );
 
-      await loadMessages(selectedContact);
+      await loadMessages(groupContact);
     } catch (error: unknown) {
       let cleanupErrorMessage = "";
       if (uploadedPath) {
@@ -917,7 +788,7 @@ export default function AdminDirectMessageWorkspace({
               </h1>
 
               <p className="mt-1 text-xs text-slate-500 dark:text-emerald-100/60">
-                {contacts.length} available conversations
+                Broadcast group · {selectedContact?.recipientIds.length ?? 0} recipients
               </p>
             </div>
 
@@ -956,38 +827,6 @@ export default function AdminDirectMessageWorkspace({
             >
               Platform users
             </Link>
-
-          </div>
-
-          {/* Search */}
-
-          <div className="mt-4 flex h-11 items-center gap-3 rounded-xl border border-slate-200 bg-slate-50 px-3 transition focus-within:border-emerald-500 focus-within:ring-2 focus-within:ring-emerald-500/10 dark:border-[#245447] dark:bg-[#071C17]">
-
-            <Search
-              size={17}
-              className="shrink-0 text-slate-400"
-            />
-
-            <input
-              value={search}
-              onChange={(event) => setSearch(event.target.value)}
-              placeholder={
-                isCustomerChat
-                  ? "Search customers..."
-                  : "Search platform users..."
-              }
-              className="h-full w-full bg-transparent text-sm outline-none placeholder:text-slate-400 dark:text-white"
-            />
-
-            {search && (
-              <button
-                type="button"
-                onClick={() => setSearch("")}
-                aria-label="Clear search"
-              >
-                <X size={16} className="text-slate-400" />
-              </button>
-            )}
 
           </div>
 
@@ -1032,7 +871,7 @@ export default function AdminDirectMessageWorkspace({
                 Try again
               </button>
             </div>
-          ) : filteredContacts.length === 0 ? (
+          ) : contacts.length === 0 ? (
             <div className="flex h-full flex-col items-center justify-center px-6 text-center">
 
               <div className="flex size-16 items-center justify-center rounded-full bg-emerald-50 text-emerald-600 dark:bg-[#064E3B] dark:text-emerald-300">
@@ -1040,18 +879,16 @@ export default function AdminDirectMessageWorkspace({
               </div>
 
               <h3 className="mt-4 text-sm font-semibold">
-                No contacts found
+                No recipients found
               </h3>
 
               <p className="mt-1 text-xs text-slate-500 dark:text-emerald-100/60">
-                {search
-                  ? "Try another search term."
-                  : "There are currently no available recipients."}
+                There are currently no available recipients.
               </p>
 
             </div>
           ) : (
-            filteredContacts.map((contact) => {
+            contacts.map((contact) => {
               const active = selectedContact?.id === contact.id;
 
               return (
@@ -1142,9 +979,7 @@ export default function AdminDirectMessageWorkspace({
                   </h2>
 
                   <p className="mt-0.5 truncate text-[11px] text-slate-500 dark:text-emerald-100/60">
-                    {isCustomerChat
-                      ? "ServeNext customer"
-                      : formatRole(selectedContact.role)}
+                    {selectedContact.email}
                   </p>
 
                 </div>
@@ -1154,7 +989,7 @@ export default function AdminDirectMessageWorkspace({
               <div className="flex shrink-0 items-center gap-2">
 
                 <span className="hidden rounded-full border border-emerald-200 bg-emerald-50 px-3 py-1.5 text-[10px] font-semibold text-emerald-700 dark:border-emerald-500/20 dark:bg-[#064E3B] dark:text-emerald-300 sm:inline-flex">
-                  Private conversation
+                  Group broadcast
                 </span>
 
                 <button
@@ -1193,8 +1028,7 @@ export default function AdminDirectMessageWorkspace({
                   </p>
 
                   <p className="mt-1 text-[10px] leading-5 text-slate-500 dark:text-emerald-100/60">
-                    This is a private ServeNext conversation.
-                    Messages sent here belong only to this conversation.
+                    Messages sent here are delivered to every eligible recipient in this group.
                   </p>
 
                 </div>
@@ -1240,7 +1074,7 @@ export default function AdminDirectMessageWorkspace({
                       </h3>
 
                       <p className="mt-1 max-w-xs text-xs leading-5 text-slate-500 dark:text-emerald-100/60">
-                        Send a message or attach a PDF document to communicate with {selectedContact.name}.
+                        Send a message or attach a file to reach {selectedContact.recipientIds.length} recipients.
                       </p>
 
                     </div>
@@ -1353,6 +1187,14 @@ export default function AdminDirectMessageWorkspace({
                               />
                             )
                           )}
+                          {outgoing && message.recipientCount > 1 && (
+                            <span
+                              className="text-[9px] opacity-70"
+                              title="Recipients who have read this group message"
+                            >
+                              {message.readCount}/{message.recipientCount} read
+                            </span>
+                          )}
 
                         </div>
 
@@ -1382,7 +1224,7 @@ export default function AdminDirectMessageWorkspace({
 
                     <div className="flex min-w-0 items-center gap-2">
 
-                      {attachment.type.startsWith("image/") ? (
+                      {getAttachmentKind(attachment.name) === "image" ? (
                         <ImageIcon
                           size={18}
                           className="shrink-0 text-emerald-600 dark:text-emerald-300"
