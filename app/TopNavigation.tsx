@@ -14,7 +14,7 @@ import {
 } from "lucide-react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { useState, useSyncExternalStore } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import type { WorkspaceProfile } from "./WorkspaceProfileContext";
 import { supabase } from "@/lib/supabase-client";
 import {
@@ -39,8 +39,10 @@ const portalLinks = [
 
 export default function TopNavigation({
   profile = null,
+  role = null,
 }: {
   profile?: WorkspaceProfile | null;
+  role?: string | null;
 }) {
   const pathname = usePathname();
   const router = useRouter();
@@ -52,6 +54,35 @@ export default function TopNavigation({
   const [menuOpen, setMenuOpen] = useState(false);
   const [signingOut, setSigningOut] = useState(false);
   const [signOutError, setSignOutError] = useState("");
+  const menuRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (!menuOpen) return;
+
+    function closeOnOutsideClick(event: PointerEvent) {
+      if (
+        event.target instanceof Node &&
+        !menuRef.current?.contains(event.target) &&
+        !(
+          event.target instanceof Element &&
+          event.target.closest("[data-menu-trigger]")
+        )
+      ) {
+        setMenuOpen(false);
+      }
+    }
+
+    function closeOnEscape(event: KeyboardEvent) {
+      if (event.key === "Escape") setMenuOpen(false);
+    }
+
+    document.addEventListener("pointerdown", closeOnOutsideClick);
+    document.addEventListener("keydown", closeOnEscape);
+    return () => {
+      document.removeEventListener("pointerdown", closeOnOutsideClick);
+      document.removeEventListener("keydown", closeOnEscape);
+    };
+  }, [menuOpen]);
 
   async function signOut() {
     setSigningOut(true);
@@ -77,6 +108,14 @@ export default function TopNavigation({
     .slice(0, 2)
     .map((part) => part[0]?.toUpperCase())
     .join("");
+  const showWorkspaceLinks = !role || role === "customer";
+  const desktopLinks = showWorkspaceLinks
+    ? navigation
+    : portalLinks.filter((link) => link.href !== "/");
+  const visiblePortalLinks =
+    role && role !== "customer"
+      ? portalLinks.filter((link) => link.href !== "/")
+      : portalLinks;
 
   return (
     <header className="sticky top-0 z-30 border-b border-[var(--border)] bg-[var(--surface)] shadow-sm">
@@ -100,7 +139,7 @@ export default function TopNavigation({
           aria-label="Primary navigation"
           className="hidden items-center gap-1 md:flex"
         >
-          {navigation.map(({ href, label }) => (
+          {desktopLinks.map(({ href, label }) => (
             <Link
               aria-current={pathname === href ? "page" : undefined}
               className={`rounded-xl px-3 py-2 text-sm font-medium transition ${
@@ -143,6 +182,7 @@ export default function TopNavigation({
                 aria-label={menuOpen ? "Close account menu" : "Open account menu"}
                 aria-expanded={menuOpen}
                 className="hidden size-10 overflow-hidden rounded-full border border-[var(--border)] bg-[var(--brand-soft)] text-[var(--brand-deep)] dark:bg-[var(--brand-deep)] dark:text-[var(--brand-accent)] md:grid md:place-items-center"
+                data-menu-trigger
                 onClick={() => setMenuOpen((open) => !open)}
                 type="button"
               >
@@ -162,6 +202,7 @@ export default function TopNavigation({
                 aria-label={menuOpen ? "Close navigation menu" : "Open navigation menu"}
                 aria-expanded={menuOpen}
                 className="grid size-10 place-items-center rounded-xl text-[var(--muted)] transition hover:bg-[var(--background)] hover:text-[var(--brand-primary)] md:hidden"
+                data-menu-trigger
                 onClick={() => setMenuOpen((open) => !open)}
                 type="button"
               >
@@ -175,7 +216,10 @@ export default function TopNavigation({
           )}
 
           {profile && menuOpen && (
-            <div className="absolute right-0 top-[calc(100%+0.75rem)] z-40 max-h-[calc(100dvh-5rem)] w-[min(20rem,calc(100vw-2rem))] overflow-y-auto rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-3 shadow-xl">
+            <div
+              className="absolute right-0 top-[calc(100%+0.75rem)] z-40 max-h-[calc(100dvh-5rem)] w-[min(20rem,calc(100vw-2rem))] overflow-y-auto rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-3 shadow-xl"
+              ref={menuRef}
+            >
               <div className="border-b border-[var(--border)] px-3 pb-3">
                 <p className="truncate text-sm font-semibold text-[var(--foreground)]">
                   {displayName}
@@ -187,7 +231,7 @@ export default function TopNavigation({
                 )}
               </div>
               <nav aria-label="All navigation" className="grid gap-1 py-2">
-                {navigation.map(({ href, label, icon: Icon }) => (
+                {showWorkspaceLinks && navigation.map(({ href, label, icon: Icon }) => (
                   <Link
                     aria-current={pathname === href ? "page" : undefined}
                     className="flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm text-[var(--foreground)] hover:bg-[var(--background)]"
@@ -200,7 +244,7 @@ export default function TopNavigation({
                   </Link>
                 ))}
                 <div className="my-1 border-t border-[var(--border)]" />
-                {portalLinks.map(({ href, label }) => (
+                {visiblePortalLinks.map(({ href, label }) => (
                   <Link
                     aria-current={pathname === href ? "page" : undefined}
                     className="flex items-center justify-between rounded-xl px-3 py-2.5 text-sm text-[var(--muted)] hover:bg-[var(--background)] hover:text-[var(--foreground)]"

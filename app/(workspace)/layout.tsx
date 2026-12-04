@@ -2,6 +2,7 @@ import { Suspense } from "react";
 import { redirect } from "next/navigation";
 import type { ReactNode } from "react";
 import type { Profile } from "@/types";
+import { getRoleDestination } from "@/lib/role-routing";
 import { createSupabaseServerClient } from "@/lib/supabase-server";
 import LoadingBars from "../LoadingBars";
 import Workspace from "../Workspace";
@@ -68,11 +69,45 @@ async function AuthenticatedWorkspace({ children }: { children: ReactNode }) {
     redirect("/register");
   }
 
-  const { data: profileData, error: profileError } = await supabase
-    .from("profiles")
-    .select("full_name,email,profile_image")
-    .eq("user_id", user.id)
-    .maybeSingle();
+  const [roleResult, profileResult] = await Promise.all([
+    supabase
+      .from("roles")
+      .select("role")
+      .eq("user_id", user.id)
+      .maybeSingle(),
+    supabase
+      .from("profiles")
+      .select("full_name,email,profile_image")
+      .eq("user_id", user.id)
+      .maybeSingle(),
+  ]);
+
+  if (roleResult.error) {
+    console.error("Unable to load the ServeNext account role.", {
+      code: roleResult.error.code,
+      message: roleResult.error.message,
+    });
+    return (
+      <AccountDataError
+        message={formatDiagnosticError(roleResult.error)}
+        title="We could not verify your account role"
+      />
+    );
+  }
+
+  const role = roleResult.data?.role?.trim().toLowerCase() || "customer";
+  const destination = getRoleDestination(role);
+  if (!destination) {
+    return (
+      <AccountDataError
+        message={`The roles table returned an unsupported role: ${role}`}
+        title="Your account role is not supported"
+      />
+    );
+  }
+  if (role !== "customer") redirect(destination);
+
+  const { data: profileData, error: profileError } = profileResult;
 
   if (profileError) {
     console.error("Unable to load the ServeNext profile.", {
@@ -94,6 +129,7 @@ async function AuthenticatedWorkspace({ children }: { children: ReactNode }) {
 
   return (
     <Workspace
+      role={role}
       profile={{
         fullName:
           profile?.full_name ||

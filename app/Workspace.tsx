@@ -11,9 +11,11 @@ import {
 } from "./WorkspaceProfileContext";
 
 export default function Workspace({
+  role,
   profile,
   children,
 }: {
+  role: string;
   profile: WorkspaceProfile;
   children: ReactNode;
 }) {
@@ -25,7 +27,7 @@ export default function Workspace({
       value={{ profile: currentProfile, updateProfile: setCurrentProfile }}
     >
       <div className="min-h-dvh bg-[var(--background)] text-[var(--foreground)]">
-        <TopNavigation profile={currentProfile} />
+        <TopNavigation profile={currentProfile} role={role} />
         <main className="mx-auto w-full max-w-7xl px-5 py-8 sm:px-8 sm:py-10 lg:px-10">
           <nav aria-label="Breadcrumb" className="text-sm text-[var(--muted)]">
             <Link className="hover:text-[var(--brand-primary)]" href="/home">

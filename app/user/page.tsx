@@ -1,7 +1,8 @@
 import { redirect } from "next/navigation";
 import Link from "next/link";
-import { ArrowRight, Inbox, Settings, UserRound } from "lucide-react";
+import { ArrowRight, UserRound } from "lucide-react";
 import { createSupabaseServerClient } from "@/lib/supabase-server";
+import { getRoleDestination } from "@/lib/role-routing";
 import TopNavigation from "../TopNavigation";
 
 export default async function UserPage() {
@@ -10,6 +11,21 @@ export default async function UserPage() {
     data: { user },
   } = await supabase.auth.getUser();
   if (!user) redirect("/register");
+  const { data: roleData, error: roleError } = await supabase
+    .from("roles")
+    .select("role")
+    .eq("user_id", user.id)
+    .maybeSingle();
+  if (roleError || (roleData?.role && !getRoleDestination(roleData.role))) {
+    if (roleError) {
+      console.error("Unable to load the ServeNext account role.", {
+        code: roleError.code,
+        message: roleError.message,
+      });
+    }
+    redirect("/register?error=role_check");
+  }
+  const role = roleData?.role?.trim().toLowerCase() || "customer";
   const { data: profile, error: profileError } = await supabase
     .from("profiles")
     .select("full_name,email,profile_image")
@@ -28,15 +44,13 @@ export default async function UserPage() {
   };
 
   const links = [
-    { href: "/", title: "Customer home", icon: ArrowRight },
-    { href: "/inbox", title: "Messages", icon: Inbox },
-    { href: "/account", title: "Account", icon: UserRound },
-    { href: "/settings", title: "Settings", icon: Settings },
+    { href: "/user", title: "User portal", icon: ArrowRight },
+    { href: "/admin", title: "Admin portal", icon: UserRound },
   ];
 
   return (
     <>
-      <TopNavigation profile={signedInProfile} />
+      <TopNavigation profile={signedInProfile} role={role} />
       <main className="min-h-dvh bg-[var(--background)] px-5 py-8 text-[var(--foreground)] sm:px-8 sm:py-12">
       <div className="mx-auto max-w-5xl">
         <section className="mt-8 rounded-3xl border border-[var(--border)] bg-[var(--surface)] p-7 shadow-sm sm:mt-12 sm:p-10">

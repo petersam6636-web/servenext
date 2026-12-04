@@ -36,6 +36,7 @@ const customerLinks = [
 export default async function Page() {
   const supabase = await createSupabaseServerClient();
   let signedInProfile: WorkspaceProfile | null = null;
+  let signedInRole: string | null = null;
   const {
     data: { user },
     error: authError,
@@ -67,6 +68,7 @@ export default async function Page() {
     const destination = getRoleDestination(data?.role);
     if (!destination) redirect("/register?error=role_check");
     if (destination !== "/") redirect(destination);
+    signedInRole = data?.role?.trim().toLowerCase() || "customer";
 
     const { data: profile, error: profileError } = await supabase
       .from("profiles")
@@ -91,7 +93,7 @@ export default async function Page() {
 
   return (
     <>
-      <TopNavigation profile={signedInProfile} />
+      <TopNavigation profile={signedInProfile} role={signedInRole} />
       <main className="min-h-dvh bg-[var(--background)] px-5 py-8 text-[var(--foreground)] sm:px-8 sm:py-12">
       <div className="mx-auto max-w-5xl">
         <section className="mt-8 rounded-3xl border border-[var(--border)] bg-[var(--surface)] p-7 shadow-sm sm:mt-12 sm:p-10">
