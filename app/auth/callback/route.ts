@@ -30,7 +30,7 @@ export async function GET(request: NextRequest) {
         .maybeSingle();
       const destination = roleError
         ? null
-        : getRoleDestination(data?.role);
+        : getRoleDestination(data?.role ?? "customer");
 
       if (destination) {
         return NextResponse.redirect(new URL(destination, requestUrl.origin));

@@ -24,11 +24,11 @@
 
 [data-theme="dark"] {
   color-scheme: dark;
-  --background: #080808;
-  --surface: #141414;
+  --background: #071c17;
+  --surface: #102820;
   --foreground: #f8fafc;
-  --muted: #a3a3a3;
-  --border: #333333;
+  --muted: #a7f3d0;
+  --border: #245447;
   --sidebar-background: #064e3b;
   --focus-ring: rgb(16 185 129 / 35%);
   --loading-bar-color: #10b981;
@@ -377,7 +377,6 @@ input:focus-visible {
   margin: 0;
   padding: 31px 22px 22px;
   overflow: hidden;
-  border-radius: 0 24px 0 0;
   background: var(--sidebar-background);
   color: #fff;
 }
@@ -1236,7 +1235,6 @@ input:focus-visible {
     height: 100dvh;
     margin: 0;
     padding: 20px 21px 24px;
-    border-radius: 0 24px 0 0;
     box-shadow: 18px 0 48px rgb(7 28 23 / 22%);
     transform: translateX(-105%);
     transition: transform 280ms cubic-bezier(0.2, 0.8, 0.2, 1);

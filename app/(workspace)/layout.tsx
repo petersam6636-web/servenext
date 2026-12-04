@@ -2,7 +2,6 @@ import { Suspense } from "react";
 import { redirect } from "next/navigation";
 import type { ReactNode } from "react";
 import type { Profile } from "@/types";
-import { getRoleDestination } from "@/lib/role-routing";
 import { createSupabaseServerClient } from "@/lib/supabase-server";
 import LoadingBars from "../LoadingBars";
 import Workspace from "../Workspace";
@@ -69,69 +68,26 @@ async function AuthenticatedWorkspace({ children }: { children: ReactNode }) {
     redirect("/register");
   }
 
-  const [roleResult, profileResult] = await Promise.all([
-    supabase
-      .from("roles")
-      .select("role")
-      .eq("user_id", user.id)
-      .maybeSingle(),
-    supabase
-      .from("profiles")
-      .select("full_name,email,profile_image")
-      .eq("user_id", user.id)
-      .maybeSingle(),
-  ]);
+  const { data: profileData, error: profileError } = await supabase
+    .from("profiles")
+    .select("full_name,email,profile_image")
+    .eq("user_id", user.id)
+    .maybeSingle();
 
-  if (roleResult.error) {
-    console.error("Unable to load the ServeNext account role.", {
-      code: roleResult.error.code,
-      message: roleResult.error.message,
-    });
-    return (
-      <AccountDataError
-        message={formatDiagnosticError(roleResult.error)}
-        title="We could not verify your account role"
-      />
-    );
-  }
-
-  if (profileResult.error) {
+  if (profileError) {
     console.error("Unable to load the ServeNext profile.", {
-      code: profileResult.error.code,
-      message: profileResult.error.message,
+      code: profileError.code,
+      message: profileError.message,
     });
     return (
       <AccountDataError
-        message={formatDiagnosticError(profileResult.error)}
+        message={formatDiagnosticError(profileError)}
         title="We could not load your profile"
       />
     );
   }
 
-  const role = roleResult.data?.role;
-  if (!role) {
-    return (
-      <AccountDataError
-        message="No role row was returned for this signed-in account. The Supabase auth trigger should create a roles row with role 'customer' for new sign-ups."
-        title="Your account role is not set up"
-      />
-    );
-  }
-  const destination = getRoleDestination(role);
-  if (!destination) {
-    return (
-      <AccountDataError
-        message={`The roles table returned an unsupported role: ${role}`}
-        title="Your account role is not supported"
-      />
-    );
-  }
-  const normalizedRole = role.trim().toLowerCase();
-  if (normalizedRole === "admin" || normalizedRole === "user") {
-    redirect(destination);
-  }
-
-  const profile = profileResult.data as Pick<
+  const profile = profileData as Pick<
     Profile,
     "full_name" | "email" | "profile_image"
   > | null;

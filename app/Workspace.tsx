@@ -2,6 +2,7 @@
 
 import {
   ArrowUpRight,
+  ChevronRight,
   Bell,
   House,
   Inbox,
@@ -170,7 +171,7 @@ export default function Workspace({
       <div className="workspace-body">
         <aside
           aria-label="Main navigation"
-          className={`sidebar${drawerOpen ? " sidebar-open" : ""}`}
+          className={`sidebar rounded-tr-[2rem]${drawerOpen ? " sidebar-open" : ""}`}
         >
           <div className="sidebar-mobile-heading">
             <span>Navigation</span>
@@ -196,6 +197,26 @@ export default function Workspace({
                     onClick={() => setDrawerOpen(false)}
                   >
                     <Icon aria-hidden="true" size={19} strokeWidth={1.8} />
+                    <span>{label}</span>
+                  </Link>
+                </li>
+              ))}
+            </ul>
+            <p className="sidebar-eyebrow mt-7">Portal views</p>
+            <ul className="navigation-list">
+              {[
+                { href: "/", label: "Customer" },
+                { href: "/user", label: "User" },
+                { href: "/admin", label: "Admin" },
+              ].map(({ href, label }) => (
+                <li key={href}>
+                  <Link
+                    aria-current={pathname === href ? "page" : undefined}
+                    className={`navigation-link${pathname === href ? " is-active" : ""}`}
+                    href={href}
+                    onClick={() => setDrawerOpen(false)}
+                  >
+                    <ChevronRight aria-hidden="true" size={19} strokeWidth={1.8} />
                     <span>{label}</span>
                   </Link>
                 </li>
