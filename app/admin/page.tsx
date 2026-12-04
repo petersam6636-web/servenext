@@ -15,8 +15,9 @@ export default async function AdminPage() {
     .eq("user_id", user.id)
     .maybeSingle();
   if (error) redirect("/register?error=role_check");
-  if (data?.role !== "admin") {
-    redirect(getRoleDestination(data?.role) ?? "/register?error=role_check");
+  const destination = getRoleDestination(data?.role);
+  if (destination !== "/admin") {
+    redirect(destination ?? "/register?error=role_check");
   }
 
   return <main className="role-page">You are an admin.</main>;

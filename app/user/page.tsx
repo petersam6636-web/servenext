@@ -15,8 +15,9 @@ export default async function UserPage() {
     .eq("user_id", user.id)
     .maybeSingle();
   if (error) redirect("/register?error=role_check");
-  if (data?.role !== "user") {
-    redirect(getRoleDestination(data?.role) ?? "/register?error=role_check");
+  const destination = getRoleDestination(data?.role);
+  if (destination !== "/user") {
+    redirect(destination ?? "/register?error=role_check");
   }
 
   return <main className="role-page">You are a user.</main>;

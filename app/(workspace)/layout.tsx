@@ -1,7 +1,8 @@
 import { Suspense } from "react";
 import { redirect } from "next/navigation";
 import type { ReactNode } from "react";
-import type { Profile, UserRole } from "@/types";
+import type { Profile } from "@/types";
+import { getRoleDestination } from "@/lib/role-routing";
 import { createSupabaseServerClient } from "@/lib/supabase-server";
 import LoadingBars from "../LoadingBars";
 import Workspace from "../Workspace";
@@ -42,10 +43,6 @@ function AccountDataError({
       </section>
     </main>
   );
-}
-
-function isUserRole(role: string): role is UserRole {
-  return role === "customer" || role === "user" || role === "admin";
 }
 
 async function AuthenticatedWorkspace({ children }: { children: ReactNode }) {
@@ -120,7 +117,8 @@ async function AuthenticatedWorkspace({ children }: { children: ReactNode }) {
       />
     );
   }
-  if (!isUserRole(role)) {
+  const destination = getRoleDestination(role);
+  if (!destination) {
     return (
       <AccountDataError
         message={`The roles table returned an unsupported role: ${role}`}
@@ -128,8 +126,7 @@ async function AuthenticatedWorkspace({ children }: { children: ReactNode }) {
       />
     );
   }
-  if (role === "admin") redirect("/admin");
-  if (role === "user") redirect("/user");
+  if (destination !== "/home") redirect(destination);
 
   const profile = profileResult.data as Pick<
     Profile,

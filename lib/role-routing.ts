@@ -1,6 +1,7 @@
 export function getRoleDestination(role: string | null | undefined) {
-  if (role === "admin") return "/admin";
-  if (role === "user") return "/user";
-  if (role === "customer") return "/home";
+  const normalizedRole = role?.trim().toLowerCase();
+  if (normalizedRole === "admin") return "/admin";
+  if (normalizedRole === "user") return "/user";
+  if (normalizedRole === "customer") return "/home";
   return null;
 }

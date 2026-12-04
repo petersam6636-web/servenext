@@ -2,7 +2,6 @@
 
 import { useEffect, useState } from "react";
 import type { FormEvent } from "react";
-import { useRouter } from "next/navigation";
 import { supabase } from "@/lib/supabase-client";
 import { getRoleDestination } from "@/lib/role-routing";
 import LoadingBars from "../LoadingBars";
@@ -10,7 +9,6 @@ import LoadingBars from "../LoadingBars";
 type AuthMode = "sign-in" | "sign-up";
 
 export default function RegisterPage() {
-  const router = useRouter();
   const [mode, setMode] = useState<AuthMode>("sign-up");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -40,18 +38,11 @@ export default function RegisterPage() {
     return callbackUrl.toString();
   }
 
-  async function getSignedInDestination() {
-    const {
-      data: { user },
-      error: userError,
-    } = await supabase.auth.getUser();
-    if (userError) throw userError;
-    if (!user) throw new Error("Please sign in again.");
-
+  async function getSignedInDestination(userId: string) {
     const { data, error } = await supabase
       .from("roles")
       .select("role")
-      .eq("user_id", user.id)
+      .eq("user_id", userId)
       .maybeSingle();
     if (error) throw error;
 
@@ -70,6 +61,7 @@ export default function RegisterPage() {
     setStatusMessage("");
 
     try {
+      let userId: string;
       if (mode === "sign-up") {
         const { data, error } = await supabase.auth.signUp({
           email,
@@ -85,16 +77,17 @@ export default function RegisterPage() {
           );
           return;
         }
+        userId = data.user.id;
       } else {
-        const { error } = await supabase.auth.signInWithPassword({
+        const { data, error } = await supabase.auth.signInWithPassword({
           email,
           password,
         });
         if (error) throw error;
+        userId = data.user.id;
       }
 
-      router.replace(await getSignedInDestination());
-      router.refresh();
+      window.location.assign(await getSignedInDestination(userId));
     } catch (error) {
       setErrorMessage(
         error instanceof Error
