@@ -2,11 +2,25 @@
 
 import { useEffect, useState } from "react";
 import type { FormEvent } from "react";
+import Link from "next/link";
 import { supabase } from "@/lib/supabase-client";
 import { getRoleDestination } from "@/lib/role-routing";
 import LoadingBars from "../LoadingBars";
 
 type AuthMode = "sign-in" | "sign-up";
+
+function getAuthErrorMessage(error: string | null) {
+  if (error === "account_setup") {
+    return "Your account is still being set up. Please try again shortly.";
+  }
+  if (error === "role_check") {
+    return "We could not verify your account role. Please try again shortly.";
+  }
+  if (error === "session_check") {
+    return "We could not verify your session. Please sign in again.";
+  }
+  return error ? "Sign-in could not be completed. Please try again." : "";
+}
 
 export default function RegisterPage() {
   const [mode, setMode] = useState<AuthMode>("sign-up");
@@ -18,18 +32,11 @@ export default function RegisterPage() {
 
   useEffect(() => {
     const error = new URLSearchParams(window.location.search).get("error");
-    if (error === "account_setup") {
-      setErrorMessage(
-        "Your account is still being set up. Please try again shortly."
-      );
-    } else if (error === "role_check") {
-      setErrorMessage(
-        "We could not verify your account role. Please try again shortly."
-      );
-    } else if (error === "session_check") {
-      setErrorMessage("We could not verify your session. Please sign in again.");
-    } else if (error) {
-      setErrorMessage("Sign-in could not be completed. Please try again.");
+    const message = getAuthErrorMessage(error);
+    if (message) {
+      // The callback error is only available in the browser URL after hydration.
+      // eslint-disable-next-line react-hooks/set-state-in-effect
+      setErrorMessage(message);
     }
   }, []);
 
@@ -125,14 +132,14 @@ export default function RegisterPage() {
   return (
     <main className="auth-page">
       <section aria-labelledby="auth-title" className="auth-panel">
-        <a aria-label="ServeNext home" className="auth-brand" href="/">
+        <Link aria-label="ServeNext home" className="auth-brand" href="/">
           <span aria-hidden="true" className="brand-mark">
             <span />
             <span />
             <span />
           </span>
           <span className="brand-name">ServeNext</span>
-        </a>
+        </Link>
         <h1 id="auth-title">
           {isSignUp ? "Create your account" : "Welcome back"}
         </h1>

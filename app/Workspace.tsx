@@ -15,8 +15,14 @@ import {
 } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useState, useSyncExternalStore } from "react";
 import type { ReactNode } from "react";
+import {
+  getServerThemeSnapshot,
+  getThemeSnapshot,
+  setAppTheme,
+  subscribeToTheme,
+} from "@/lib/theme";
 import {
   WorkspaceProfileContext,
   type WorkspaceProfile,
@@ -38,27 +44,18 @@ export default function Workspace({
 }) {
   const pathname = usePathname();
   const [currentProfile, setCurrentProfile] = useState(profile);
-  const [theme, setTheme] = useState<"light" | "dark">("light");
+  const theme = useSyncExternalStore(
+    subscribeToTheme,
+    getThemeSnapshot,
+    getServerThemeSnapshot
+  );
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
   const [notificationsOpen, setNotificationsOpen] = useState(false);
 
-  useEffect(() => {
-    setCurrentProfile(profile);
-  }, [profile]);
-
-  useEffect(() => {
-    const savedTheme = window.localStorage.getItem("servenext-theme");
-    const initialTheme = savedTheme === "dark" ? "dark" : "light";
-    setTheme(initialTheme);
-    document.documentElement.dataset.theme = initialTheme;
-  }, []);
-
   function toggleTheme() {
     const nextTheme = theme === "light" ? "dark" : "light";
-    document.documentElement.dataset.theme = nextTheme;
-    window.localStorage.setItem("servenext-theme", nextTheme);
-    setTheme(nextTheme);
+    setAppTheme(nextTheme);
   }
 
   const currentLabel =
