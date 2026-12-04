@@ -16,6 +16,7 @@ import {
   Check,
   CheckCheck,
   FileText,
+  Image as ImageIcon,
   Loader2,
   MessageCircle,
   Paperclip,
@@ -55,6 +56,7 @@ interface ChatMessage {
   createdAt: string;
   pdfPath: string | null;
   pdfUrl: string | null;
+  attachmentKind: "image" | "pdf" | "file" | null;
   isRead: boolean | null;
 }
 
@@ -144,6 +146,35 @@ function makeSafeFileName(name: string): string {
   return name.replace(/[^\w.-]/g, "_");
 }
 
+function getAttachmentKind(path: string): "image" | "pdf" | "file" {
+  const fileName = path.split(/[?#]/, 1)[0].split("/").pop() ?? "";
+  const extension = fileName.split(".").pop()?.toLowerCase();
+
+  if (["jpg", "jpeg", "png", "webp", "gif", "avif"].includes(extension ?? "")) {
+    return "image";
+  }
+  if (extension === "pdf") return "pdf";
+  return "file";
+}
+
+function getAllowedAttachmentType(file: File): string | null {
+  const extension = file.name.split(".").pop()?.toLowerCase();
+  const allowedTypes: Record<string, string> = {
+    pdf: "application/pdf",
+    jpg: "image/jpeg",
+    jpeg: "image/jpeg",
+    png: "image/png",
+    webp: "image/webp",
+    gif: "image/gif",
+    avif: "image/avif",
+  };
+  const expectedType = extension ? allowedTypes[extension] : undefined;
+
+  if (!expectedType) return null;
+  if (file.type && file.type !== expectedType) return null;
+  return expectedType;
+}
+
 
 /* =========================================================
    AVATAR
@@ -193,7 +224,7 @@ export default function AdminDirectMessageWorkspace({
 }: AdminDirectMessageWorkspaceProps) {
   const isCustomerChat = audience === "customer";
 
-  const [adminId, setAdminId] = useState(authorizedAdminId);
+  const adminId = authorizedAdminId;
 
   const [contacts, setContacts] = useState<Contact[]>([]);
   const [selectedContact, setSelectedContact] =
@@ -512,6 +543,9 @@ export default function AdminDirectMessageWorkspace({
         const formattedMessages: ChatMessage[] = await Promise.all(
           messageRows.map(async (row) => {
             const path = readString(row, "pdf_image");
+            const attachmentBucket = isCustomerChat
+              ? "customer_images"
+              : "user_images";
 
             let pdfUrl: string | null = null;
 
@@ -519,9 +553,18 @@ export default function AdminDirectMessageWorkspace({
               if (path.startsWith("https://") || path.startsWith("http://")) {
                 pdfUrl = path;
               } else {
-                const { data: signedFile, error: signError } = await supabase.storage
-                  .from("docu")
-                  .createSignedUrl(path, 60 * 60);
+                let { data: signedFile, error: signError } =
+                  await supabase.storage
+                    .from(attachmentBucket)
+                    .createSignedUrl(path, 60 * 60);
+
+                if (signError && path.startsWith("admin-messages/")) {
+                  const legacyResult = await supabase.storage
+                    .from("docu")
+                    .createSignedUrl(path, 60 * 60);
+                  signedFile = legacyResult.data;
+                  signError = legacyResult.error;
+                }
 
                 if (signError) throw signError;
                 pdfUrl = signedFile?.signedUrl ?? null;
@@ -537,6 +580,7 @@ export default function AdminDirectMessageWorkspace({
               createdAt: readString(row, "created_at"),
               pdfPath: path || null,
               pdfUrl,
+              attachmentKind: path ? getAttachmentKind(path) : null,
               isRead: receiptMap.has(id)
                 ? receiptMap.get(id) ?? null
                 : null,
@@ -687,22 +731,24 @@ export default function AdminDirectMessageWorkspace({
 
 
   /* =======================================================
-     SELECT PDF
+     SELECT ATTACHMENT
   ======================================================= */
 
   function handleFileSelection(file: File | undefined) {
     if (!file) return;
 
-    if (
-      file.type !== "application/pdf" &&
-      !file.name.toLowerCase().endsWith(".pdf")
-    ) {
-      setMessagesError("Please select a PDF document.");
+    const contentType = getAllowedAttachmentType(file);
+    if (!contentType) {
+      setAttachment(null);
+      if (fileInputRef.current) fileInputRef.current.value = "";
+      setMessagesError("Choose a JPG, PNG, WebP, GIF, AVIF or PDF file.");
       return;
     }
 
-    if (file.size > 12 * 1024 * 1024) {
-      setMessagesError("The PDF must not exceed 12 MB.");
+    if (file.size === 0 || file.size > 12 * 1024 * 1024) {
+      setAttachment(null);
+      if (fileInputRef.current) fileInputRef.current.value = "";
+      setMessagesError("Attachments must be larger than 0 bytes and no more than 12 MB.");
       return;
     }
 
@@ -724,7 +770,7 @@ export default function AdminDirectMessageWorkspace({
     const text = draft.trim();
 
     if (!text && !attachment) {
-      setMessagesError("Write a message or attach a PDF.");
+      setMessagesError("Write a message or attach an image or PDF.");
       return;
     }
 
@@ -733,21 +779,28 @@ export default function AdminDirectMessageWorkspace({
     setSuccessMessage("");
 
     let uploadedPath: string | null = null;
+    const attachmentBucket = isCustomerChat
+      ? "customer_images"
+      : "user_images";
 
     try {
-      // Upload the selected PDF first.
       if (attachment) {
+        const contentType = getAllowedAttachmentType(attachment);
+        if (!contentType) {
+          throw new Error("Choose a supported image or PDF attachment.");
+        }
+
         const safeName = makeSafeFileName(attachment.name);
 
         uploadedPath =
           `admin-messages/${audience}/${selectedContact.id}/${Date.now()}-${crypto.randomUUID()}-${safeName}`;
 
         const { error: uploadError } = await supabase.storage
-          .from("docu")
+          .from(attachmentBucket)
           .upload(uploadedPath, attachment, {
             cacheControl: "3600",
             upsert: false,
-            contentType: "application/pdf",
+            contentType,
           });
 
         if (uploadError) throw uploadError;
@@ -795,7 +848,7 @@ export default function AdminDirectMessageWorkspace({
       if (uploadedPath) {
         try {
           const { error: cleanupError } = await supabase.storage
-            .from("docu")
+            .from(attachmentBucket)
             .remove([uploadedPath]);
           if (cleanupError) throw cleanupError;
         } catch (cleanupError) {
@@ -1224,43 +1277,58 @@ export default function AdminDirectMessageWorkspace({
                         )}
 
 
-                        {/* PDF attachment */}
+                        {/* Image and PDF attachments */}
 
                         {message.pdfPath && (
-                          <div className="mt-2 flex min-w-[190px] items-center gap-3 rounded-xl border border-black/5 bg-black/[0.04] p-3 dark:border-white/10 dark:bg-black/10">
-
-                            <div className="flex size-10 shrink-0 items-center justify-center rounded-lg bg-rose-100 text-rose-600 dark:bg-rose-500/20 dark:text-rose-300">
-                              <FileText size={20} />
-                            </div>
-
-                            <div className="min-w-0 flex-1">
-
-                              <p className="truncate text-xs font-semibold">
-                                {message.pdfPath.split("/").pop()}
-                              </p>
-
-                              <p className="mt-1 text-[10px] opacity-60">
-                                PDF document
-                              </p>
-
-                            </div>
-
-                            {message.pdfUrl ? (
+                          message.attachmentKind === "image" ? (
+                            message.pdfUrl ? (
                               <a
+                                className="mt-2 block max-w-sm overflow-hidden rounded-xl border border-black/5 dark:border-white/10"
                                 href={message.pdfUrl}
-                                target="_blank"
                                 rel="noopener noreferrer"
-                                className="shrink-0 rounded-lg bg-emerald-600 px-3 py-2 text-[10px] font-semibold text-white transition hover:bg-emerald-700"
+                                target="_blank"
                               >
-                                Open
+                                <img
+                                  alt="Image attachment"
+                                  className="max-h-80 w-auto max-w-full object-contain"
+                                  loading="lazy"
+                                  src={message.pdfUrl}
+                                />
                               </a>
                             ) : (
-                              <span className="text-[10px] opacity-60">
-                                Unavailable
-                              </span>
-                            )}
-
-                          </div>
+                              <p className="mt-2 text-xs opacity-70">
+                                Image attachment unavailable.
+                              </p>
+                            )
+                          ) : (
+                            <div className="mt-2 flex min-w-[190px] items-center gap-3 rounded-xl border border-black/5 bg-black/[0.04] p-3 dark:border-white/10 dark:bg-black/10">
+                              <div className="flex size-10 shrink-0 items-center justify-center rounded-lg bg-rose-100 text-rose-600 dark:bg-rose-500/20 dark:text-rose-300">
+                                <FileText size={20} />
+                              </div>
+                              <div className="min-w-0 flex-1">
+                                <p className="truncate text-xs font-semibold">
+                                  {message.pdfPath.split(/[?#]/, 1)[0].split("/").pop()}
+                                </p>
+                                <p className="mt-1 text-[10px] opacity-60">
+                                  {message.attachmentKind === "pdf" ? "PDF document" : "File attachment"}
+                                </p>
+                              </div>
+                              {message.pdfUrl ? (
+                                <a
+                                  href={message.pdfUrl}
+                                  target="_blank"
+                                  rel="noopener noreferrer"
+                                  className="shrink-0 rounded-lg bg-emerald-600 px-3 py-2 text-[10px] font-semibold text-white transition hover:bg-emerald-700"
+                                >
+                                  Open
+                                </a>
+                              ) : (
+                                <span className="text-[10px] opacity-60">
+                                  Unavailable
+                                </span>
+                              )}
+                            </div>
+                          )
                         )}
 
 
@@ -1307,17 +1375,24 @@ export default function AdminDirectMessageWorkspace({
 
               <div className="mx-auto max-w-5xl">
 
-                {/* Selected PDF */}
+                {/* Selected image or PDF */}
 
                 {attachment && (
                   <div className="mb-3 flex items-center justify-between gap-3 rounded-xl border border-emerald-200 bg-emerald-50 px-3 py-2 dark:border-emerald-500/20 dark:bg-[#064E3B]/40">
 
                     <div className="flex min-w-0 items-center gap-2">
 
-                      <FileText
-                        size={18}
-                        className="shrink-0 text-emerald-600 dark:text-emerald-300"
-                      />
+                      {attachment.type.startsWith("image/") ? (
+                        <ImageIcon
+                          size={18}
+                          className="shrink-0 text-emerald-600 dark:text-emerald-300"
+                        />
+                      ) : (
+                        <FileText
+                          size={18}
+                          className="shrink-0 text-emerald-600 dark:text-emerald-300"
+                        />
+                      )}
 
                       <div className="min-w-0">
 
@@ -1342,7 +1417,7 @@ export default function AdminDirectMessageWorkspace({
                           fileInputRef.current.value = "";
                         }
                       }}
-                      aria-label="Remove PDF"
+                      aria-label="Remove attachment"
                       className="flex size-8 shrink-0 items-center justify-center rounded-full text-slate-500 hover:bg-white dark:hover:bg-[#102820]"
                     >
                       <X size={17} />
@@ -1359,12 +1434,12 @@ export default function AdminDirectMessageWorkspace({
                   className="flex items-end gap-2 sm:gap-3"
                 >
 
-                  {/* PDF attachment picker */}
+                  {/* Image and PDF attachment picker */}
 
                   <input
                     ref={fileInputRef}
                     type="file"
-                    accept="application/pdf,.pdf"
+                    accept="application/pdf,.pdf,image/jpeg,image/png,image/webp,image/gif,image/avif,.jpg,.jpeg,.png,.webp,.gif,.avif"
                     className="hidden"
                     onChange={(event) =>
                       handleFileSelection(event.target.files?.[0])
@@ -1375,7 +1450,7 @@ export default function AdminDirectMessageWorkspace({
                     type="button"
                     onClick={() => fileInputRef.current?.click()}
                     disabled={sending}
-                    aria-label="Attach PDF"
+                    aria-label="Attach image or PDF"
                     className="flex size-11 shrink-0 items-center justify-center rounded-full text-slate-500 transition hover:bg-emerald-50 hover:text-emerald-600 disabled:opacity-50 dark:text-emerald-100/70 dark:hover:bg-[#064E3B] dark:hover:text-white sm:size-12"
                   >
                     <Paperclip size={21} />
@@ -1427,7 +1502,7 @@ export default function AdminDirectMessageWorkspace({
                   </p>
 
                   <p className="text-[10px] text-slate-400 dark:text-emerald-100/50">
-                    PDF up to 12 MB
+                    Images or PDFs up to 12 MB
                   </p>
 
                 </div>
