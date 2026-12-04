@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import type { FormEvent } from "react";
 import { useRouter } from "next/navigation";
 import { supabase } from "@/lib/supabase-client";
+import LoadingBars from "../LoadingBars";
 
 type AuthMode = "sign-in" | "sign-up";
 
@@ -19,7 +20,15 @@ export default function RegisterPage() {
   useEffect(() => {
     const error = new URLSearchParams(window.location.search).get("error");
     if (error === "account_setup") {
-      setErrorMessage("Your account is still being set up. Please try again.");
+      setErrorMessage(
+        "Your account is still being set up. Please try again shortly."
+      );
+    } else if (error === "role_check") {
+      setErrorMessage(
+        "We could not verify your account role. Please try again shortly."
+      );
+    } else if (error === "session_check") {
+      setErrorMessage("We could not verify your session. Please sign in again.");
     } else if (error) {
       setErrorMessage("Sign-in could not be completed. Please try again.");
     }
@@ -123,10 +132,16 @@ export default function RegisterPage() {
           onClick={handleGoogleSignIn}
           type="button"
         >
-          <span aria-hidden="true" className="google-mark">
-            G
-          </span>
-          Continue with Google
+          {pending ? (
+            <LoadingBars label="Connecting..." />
+          ) : (
+            <>
+              <span aria-hidden="true" className="google-mark">
+                G
+              </span>
+              Continue with Google
+            </>
+          )}
         </button>
 
         <div aria-hidden="true" className="auth-divider">
@@ -153,12 +168,20 @@ export default function RegisterPage() {
             type="password"
             value={password}
           />
-          <button className="auth-submit-button" disabled={pending} type="submit">
-            {pending
-              ? "Please wait..."
-              : isSignUp
-                ? "Continue with email"
-                : "Sign in"}
+          <button
+            className="auth-submit-button"
+            disabled={pending}
+            type="submit"
+          >
+            {pending ? (
+              <LoadingBars
+                label={isSignUp ? "Creating account..." : "Signing in..."}
+              />
+            ) : isSignUp ? (
+              "Continue with email"
+            ) : (
+              "Sign in"
+            )}
           </button>
         </form>
 

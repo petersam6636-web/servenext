@@ -18,6 +18,7 @@
   --info: #0891b2;
   --danger: #dc2626;
   --focus-ring: rgb(5 150 105 / 25%);
+  --loading-bar-color: #059669;
 }
 
 [data-theme="dark"] {
@@ -28,6 +29,7 @@
   --muted: #a7f3d0;
   --border: #245447;
   --focus-ring: rgb(52 211 153 / 30%);
+  --loading-bar-color: #34d399;
 }
 
 @theme inline {
@@ -660,6 +662,64 @@ input:focus-visible {
   font-weight: 600;
 }
 
+.route-loading {
+  display: grid;
+  min-height: 100dvh;
+  place-items: center;
+  background: var(--background);
+  color: var(--foreground);
+}
+
+.loading-indicator {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 550;
+}
+
+.loading-bars {
+  display: inline-flex;
+  height: 30px;
+  align-items: center;
+  gap: 4px;
+}
+
+.loading-bars > span {
+  width: 4px;
+  border-radius: 999px;
+  background: var(--loading-bar-color);
+  animation: loading-bar-pulse 850ms ease-in-out infinite;
+}
+
+.loading-bars > span:nth-child(1) {
+  height: 10px;
+  animation-delay: -270ms;
+}
+
+.loading-bars > span:nth-child(2) {
+  height: 19px;
+  animation-delay: -120ms;
+}
+
+.loading-bars > span:nth-child(3) {
+  height: 14px;
+  animation-delay: 30ms;
+}
+
+@keyframes loading-bar-pulse {
+  0%,
+  100% {
+    transform: scaleY(0.55);
+  }
+
+  50% {
+    transform: scaleY(1.35);
+  }
+}
+
 .auth-page {
   display: grid;
   min-height: 100dvh;
@@ -713,6 +773,10 @@ input:focus-visible {
 .google-auth-button {
   background: var(--background);
   color: var(--foreground);
+}
+
+.auth-submit-button .loading-indicator {
+  color: #fff;
 }
 
 .google-mark {

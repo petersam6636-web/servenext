@@ -2,6 +2,7 @@ import { Suspense } from "react";
 import { redirect } from "next/navigation";
 import type { Profile, UserRole } from "@/types";
 import { createSupabaseServerClient } from "@/lib/supabase-server";
+import LoadingBars from "./LoadingBars";
 import Workspace from "./Workspace";
 
 function isUserRole(role: string): role is UserRole {
@@ -16,7 +17,11 @@ async function AuthenticatedHome() {
   } = await supabase.auth.getUser();
 
   if (authError && authError.name !== "AuthSessionMissingError") {
-    throw new Error("Unable to verify your ServeNext session.");
+    console.error("ServeNext session verification failed.", {
+      code: authError.code,
+      message: authError.message,
+    });
+    redirect("/register?error=session_check");
   }
 
   if (!user) {
@@ -37,11 +42,18 @@ async function AuthenticatedHome() {
   ]);
 
   if (roleResult.error) {
-    throw new Error("Unable to load your ServeNext account role.");
+    console.error("Unable to load the ServeNext account role.", {
+      code: roleResult.error.code,
+      message: roleResult.error.message,
+    });
+    redirect("/register?error=role_check");
   }
 
   if (profileResult.error) {
-    throw new Error("Unable to load your ServeNext profile.");
+    console.error("Unable to load the ServeNext profile; using auth details.", {
+      code: profileResult.error.code,
+      message: profileResult.error.message,
+    });
   }
 
   const role = roleResult.data?.role;
@@ -51,7 +63,7 @@ async function AuthenticatedHome() {
   if (role === "admin") redirect("/admin");
   if (role === "user") redirect("/user");
 
-  const profile = profileResult.data as Pick<
+  const profile = (profileResult.error ? null : profileResult.data) as Pick<
     Profile,
     "full_name" | "email" | "profile_image"
   > | null;
@@ -75,7 +87,7 @@ export default function Page() {
     <Suspense
       fallback={
         <main aria-busy="true" className="auth-page">
-          <p className="auth-description">Loading ServeNext...</p>
+          <LoadingBars label="Loading ServeNext..." />
         </main>
       }
     >
