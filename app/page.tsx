@@ -1,3 +1,4 @@
+import { Suspense } from "react";
 import { redirect } from "next/navigation";
 import type { Profile, UserRole } from "@/types";
 import { createSupabaseServerClient } from "@/lib/supabase-server";
@@ -7,7 +8,7 @@ function isUserRole(role: string): role is UserRole {
   return role === "customer" || role === "user" || role === "admin";
 }
 
-export default async function Page() {
+async function AuthenticatedHome() {
   const supabase = await createSupabaseServerClient();
   const {
     data: { user },
@@ -66,5 +67,19 @@ export default async function Page() {
         profileImage: profile?.profile_image || null,
       }}
     />
+  );
+}
+
+export default function Page() {
+  return (
+    <Suspense
+      fallback={
+        <main aria-busy="true" className="auth-page">
+          <p className="auth-description">Loading ServeNext...</p>
+        </main>
+      }
+    >
+      <AuthenticatedHome />
+    </Suspense>
   );
 }
