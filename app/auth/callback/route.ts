@@ -1,24 +1,44 @@
 import { NextResponse } from "next/server";
 import type { NextRequest } from "next/server";
+import { getRoleDestination } from "@/lib/role-routing";
 import { createSupabaseServerClient } from "@/lib/supabase-server";
 
 export async function GET(request: NextRequest) {
   const requestUrl = new URL(request.url);
   const code = requestUrl.searchParams.get("code");
-  const requestedPath = requestUrl.searchParams.get("next");
-  const nextPath =
-    requestedPath?.startsWith("/") &&
-    !requestedPath.startsWith("//") &&
-    !requestedPath.includes("\\")
-      ? requestedPath
-      : "/";
 
   if (code) {
     const supabase = await createSupabaseServerClient();
-    const { error } = await supabase.auth.exchangeCodeForSession(code);
+    const { error: exchangeError } =
+      await supabase.auth.exchangeCodeForSession(code);
 
-    if (!error) {
-      return NextResponse.redirect(new URL(nextPath, requestUrl.origin));
+    if (!exchangeError) {
+      const {
+        data: { user },
+        error: userError,
+      } = await supabase.auth.getUser();
+      if (userError || !user) {
+        const registerUrl = new URL("/register", requestUrl.origin);
+        registerUrl.searchParams.set("error", "session_check");
+        return NextResponse.redirect(registerUrl);
+      }
+
+      const { data, error: roleError } = await supabase
+        .from("roles")
+        .select("role")
+        .eq("user_id", user.id)
+        .maybeSingle();
+      const destination = roleError
+        ? null
+        : getRoleDestination(data?.role);
+
+      if (destination) {
+        return NextResponse.redirect(new URL(destination, requestUrl.origin));
+      }
+
+      const registerUrl = new URL("/register", requestUrl.origin);
+      registerUrl.searchParams.set("error", "role_check");
+      return NextResponse.redirect(registerUrl);
     }
   }
 

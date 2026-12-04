@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import type { FormEvent } from "react";
 import { useRouter } from "next/navigation";
 import { supabase } from "@/lib/supabase-client";
+import { getRoleDestination } from "@/lib/role-routing";
 import LoadingBars from "../LoadingBars";
 
 type AuthMode = "sign-in" | "sign-up";
@@ -36,8 +37,30 @@ export default function RegisterPage() {
 
   function getCallbackUrl() {
     const callbackUrl = new URL("/auth/callback", window.location.origin);
-    callbackUrl.searchParams.set("next", "/");
     return callbackUrl.toString();
+  }
+
+  async function getSignedInDestination() {
+    const {
+      data: { user },
+      error: userError,
+    } = await supabase.auth.getUser();
+    if (userError) throw userError;
+    if (!user) throw new Error("Please sign in again.");
+
+    const { data, error } = await supabase
+      .from("roles")
+      .select("role")
+      .eq("user_id", user.id)
+      .maybeSingle();
+    if (error) throw error;
+
+    const destination = getRoleDestination(data?.role);
+    if (!destination) {
+      throw new Error("We could not verify your account role. Please try again.");
+    }
+
+    return destination;
   }
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
@@ -70,7 +93,7 @@ export default function RegisterPage() {
         if (error) throw error;
       }
 
-      router.replace("/");
+      router.replace(await getSignedInDestination());
       router.refresh();
     } catch (error) {
       setErrorMessage(

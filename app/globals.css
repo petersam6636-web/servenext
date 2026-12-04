@@ -297,6 +297,7 @@ input:focus-visible {
   gap: 10px;
   padding: 4px 0 4px 2px;
   text-align: left;
+  text-decoration: none;
 }
 
 .profile-avatar {
@@ -374,6 +375,11 @@ input:focus-visible {
   background: var(--sidebar-background);
 }
 
+[data-theme="dark"] .theme-control {
+  border-color: rgb(255 255 255 / 12%);
+  background: rgb(255 255 255 / 5%);
+}
+
 .sidebar-eyebrow {
   margin: 0 0 12px 12px;
   color: #a7f3d0;
@@ -408,6 +414,7 @@ input:focus-visible {
   color: #d1fae5;
   cursor: pointer;
   text-align: left;
+  text-decoration: none;
   font-size: 13px;
   font-weight: 550;
 }
@@ -467,6 +474,7 @@ input:focus-visible {
   height: 27px;
   border-radius: 8px;
   color: #a7f3d0;
+  text-decoration: none;
 }
 
 .message-list {
