@@ -78,7 +78,7 @@ async function AuthenticatedHome() {
       .eq("user_id", user.id)
       .maybeSingle(),
     supabase
-      .from("profile")
+      .from("profiles")
       .select("full_name,email,profile_image")
       .eq("user_id", user.id)
       .maybeSingle(),
