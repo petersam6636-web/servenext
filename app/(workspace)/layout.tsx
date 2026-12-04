@@ -126,7 +126,10 @@ async function AuthenticatedWorkspace({ children }: { children: ReactNode }) {
       />
     );
   }
-  if (destination !== "/home") redirect(destination);
+  const normalizedRole = role.trim().toLowerCase();
+  if (normalizedRole === "admin" || normalizedRole === "user") {
+    redirect(destination);
+  }
 
   const profile = profileResult.data as Pick<
     Profile,
