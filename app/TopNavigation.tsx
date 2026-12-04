@@ -14,7 +14,7 @@ import {
 } from "lucide-react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { useEffect, useState, useSyncExternalStore } from "react";
+import { useState, useSyncExternalStore } from "react";
 import type { WorkspaceProfile } from "./WorkspaceProfileContext";
 import { supabase } from "@/lib/supabase-client";
 import {
@@ -53,10 +53,6 @@ export default function TopNavigation({
   const [signingOut, setSigningOut] = useState(false);
   const [signOutError, setSignOutError] = useState("");
 
-  useEffect(() => {
-    setMenuOpen(false);
-  }, [pathname]);
-
   async function signOut() {
     setSigningOut(true);
     setSignOutError("");
@@ -75,10 +71,16 @@ export default function TopNavigation({
   }
 
   const displayName = profile?.fullName || profile?.email || "ServeNext account";
+  const avatarInitials = displayName
+    .split(/\s+/)
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((part) => part[0]?.toUpperCase())
+    .join("");
 
   return (
-    <header className="sticky top-0 z-30 border-b border-[var(--border)] bg-[var(--surface)]/95 shadow-sm backdrop-blur">
-      <div className="relative mx-auto grid min-h-16 max-w-7xl grid-cols-[1fr_auto_1fr] items-center gap-3 px-4 sm:px-6 lg:px-8">
+    <header className="sticky top-0 z-30 border-b border-[var(--border)] bg-[var(--surface)] shadow-sm">
+      <div className="relative mx-auto flex min-h-16 max-w-7xl items-center justify-between gap-3 px-4 sm:px-6 md:grid md:grid-cols-[1fr_auto_1fr] md:gap-3 lg:px-8">
         <Link
           aria-label="ServeNext home"
           className="flex w-fit items-center gap-2.5 text-lg font-bold tracking-tight text-[var(--brand-deep)] dark:text-[var(--brand-accent)]"
@@ -151,7 +153,9 @@ export default function TopNavigation({
                     src={profile.profileImage}
                   />
                 ) : (
-                  <UserRound aria-hidden="true" size={20} />
+                  <span aria-hidden="true" className="text-xs font-bold">
+                    {avatarInitials || <UserRound size={18} />}
+                  </span>
                 )}
               </button>
               <button
@@ -171,7 +175,7 @@ export default function TopNavigation({
           )}
 
           {profile && menuOpen && (
-            <div className="absolute right-0 top-[calc(100%+0.75rem)] z-40 w-[min(20rem,calc(100vw-2rem))] rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-3 shadow-xl">
+            <div className="absolute right-0 top-[calc(100%+0.75rem)] z-40 max-h-[calc(100dvh-5rem)] w-[min(20rem,calc(100vw-2rem))] overflow-y-auto rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-3 shadow-xl">
               <div className="border-b border-[var(--border)] px-3 pb-3">
                 <p className="truncate text-sm font-semibold text-[var(--foreground)]">
                   {displayName}
