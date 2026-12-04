@@ -1,0 +1,477 @@
+"use client";
+
+import { Bell, Check, Loader2, MessageCircle, Paperclip } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
+import { supabase } from "@/lib/supabase-client";
+
+type Audience = "customer" | "user";
+
+type MessageRow = {
+  id: string;
+  content: string | null;
+  created_at: string;
+  pdf_image: string | null;
+  sender_id: string;
+  customer_id?: string;
+};
+
+type ReadMessage = MessageRow & {
+  isRead: boolean;
+  recipientId: string;
+};
+
+type DatabaseRow = Record<string, unknown>;
+
+function getErrorMessage(error: unknown) {
+  if (error instanceof Error) return error.message;
+  if (
+    error &&
+    typeof error === "object" &&
+    "message" in error &&
+    typeof error.message === "string"
+  ) {
+    return error.message;
+  }
+  return String(error);
+}
+
+function formatMessageTime(value: string) {
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return "";
+  return new Intl.DateTimeFormat("en-GH", {
+    hour: "2-digit",
+    minute: "2-digit",
+  }).format(date);
+}
+
+export default function LiveMessageCenter({
+  audience,
+  userId,
+}: {
+  audience: Audience;
+  userId: string;
+}) {
+  const [open, setOpen] = useState(false);
+  const [loading, setLoading] = useState(true);
+  const [unreadCount, setUnreadCount] = useState(0);
+  const [messages, setMessages] = useState<ReadMessage[]>([]);
+  const [errorMessage, setErrorMessage] = useState("");
+  const [savingMessageId, setSavingMessageId] = useState("");
+  const panelRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    let active = true;
+    let refreshVersion = 0;
+    let refreshTimer: ReturnType<typeof setTimeout> | undefined;
+    const channels: ReturnType<typeof supabase.channel>[] = [];
+    let recipientIds: string[] = [];
+
+    async function refresh() {
+      const version = ++refreshVersion;
+
+      try {
+        if (audience === "customer" && recipientIds.length === 0) {
+          if (active && version === refreshVersion) {
+            setMessages([]);
+            setUnreadCount(0);
+            setLoading(false);
+            setErrorMessage("");
+          }
+          return;
+        }
+
+        const messageQuery =
+          audience === "user"
+            ? supabase
+                .from("user_messages")
+                .select("id,content,created_at,pdf_image,sender_id", {
+                  count: "exact",
+                })
+                .eq("user_id", userId)
+                .neq("sender_id", userId)
+                .order("created_at", { ascending: false })
+                .limit(20)
+            : supabase
+                .from("customer_messages")
+                .select(
+                  "id,content,created_at,pdf_image,sender_id,customer_id",
+                  { count: "exact" }
+                )
+                .in("customer_id", recipientIds)
+                .neq("sender_id", userId)
+                .order("created_at", { ascending: false })
+                .limit(20);
+
+        const readCountQuery =
+          audience === "user"
+            ? supabase
+                .from("user_message_reads")
+                .select("id", { count: "exact", head: true })
+                .eq("user_id", userId)
+                .eq("is_read", true)
+            : supabase
+                .from("customer_message_reads")
+                .select("id", { count: "exact", head: true })
+                .in("customer_id", recipientIds)
+                .eq("is_read", true);
+
+        const [messageResult, readCountResult] = await Promise.all([
+          messageQuery,
+          readCountQuery,
+        ]);
+        if (messageResult.error) throw messageResult.error;
+        if (readCountResult.error) throw readCountResult.error;
+
+        const rows = (messageResult.data ?? []) as unknown as MessageRow[];
+        const messageIds = rows.map((row) => row.id);
+        let receiptRows: DatabaseRow[] = [];
+
+        if (messageIds.length > 0) {
+          const receiptResult =
+            audience === "user"
+              ? await supabase
+                  .from("user_message_reads")
+                  .select("message_id,is_read")
+                  .eq("user_id", userId)
+                  .in("message_id", messageIds)
+              : await supabase
+                  .from("customer_message_reads")
+                  .select("message_id,is_read")
+                  .in("customer_id", recipientIds)
+                  .in("message_id", messageIds);
+
+          if (receiptResult.error) throw receiptResult.error;
+          receiptRows = (receiptResult.data ?? []) as unknown as DatabaseRow[];
+        }
+
+        const readByMessageId = new Map(
+          receiptRows.map((receipt) => [
+            String(receipt.message_id),
+            receipt.is_read === true,
+          ])
+        );
+        const recipientIdByMessageId = new Map(
+          rows.map((row) => [
+            row.id,
+            audience === "user" ? userId : row.customer_id ?? "",
+          ])
+        );
+
+        if (!active || version !== refreshVersion) return;
+
+        setMessages(
+          rows.map((row) => ({
+            ...row,
+            isRead: readByMessageId.get(row.id) === true,
+            recipientId: recipientIdByMessageId.get(row.id) ?? "",
+          }))
+        );
+        setUnreadCount(
+          Math.max(
+            0,
+            (messageResult.count ?? rows.length) -
+              (readCountResult.count ?? 0)
+          )
+        );
+        setErrorMessage("");
+      } catch (error) {
+        console.error("ServeNext live message refresh failed.", error);
+        if (active && version === refreshVersion) {
+          setErrorMessage(getErrorMessage(error));
+        }
+      } finally {
+        if (active && version === refreshVersion) setLoading(false);
+      }
+    }
+
+    function scheduleRefresh() {
+      if (refreshTimer) clearTimeout(refreshTimer);
+      refreshTimer = setTimeout(() => void refresh(), 180);
+    }
+
+    async function start() {
+      if (audience === "customer") {
+        const { data, error } = await supabase
+          .from("customers")
+          .select("id")
+          .eq("user_id", userId);
+
+        if (error) throw error;
+        recipientIds = (data ?? [])
+          .map((row) => row.id)
+          .filter((id): id is string => typeof id === "string" && id.length > 0);
+      } else {
+        recipientIds = [userId];
+      }
+
+      if (!active) return;
+
+      const messageTable =
+        audience === "user" ? "user_messages" : "customer_messages";
+      const readTable =
+        audience === "user" ? "user_message_reads" : "customer_message_reads";
+      const participantColumn = audience === "user" ? "user_id" : "customer_id";
+
+      for (const recipientId of recipientIds) {
+        const channel = supabase
+          .channel(`live-messages-${audience}-${userId}-${recipientId}`)
+          .on(
+            "postgres_changes",
+            {
+              event: "*",
+              schema: "public",
+              table: messageTable,
+              filter: `${participantColumn}=eq.${recipientId}`,
+            },
+            scheduleRefresh
+          )
+          .on(
+            "postgres_changes",
+            {
+              event: "*",
+              schema: "public",
+              table: readTable,
+              filter: `${participantColumn}=eq.${recipientId}`,
+            },
+            scheduleRefresh
+          )
+          .subscribe((status, error) => {
+            if (
+              active &&
+              (status === "CHANNEL_ERROR" || status === "TIMED_OUT")
+            ) {
+              setErrorMessage(
+                error?.message ?? `Live updates unavailable (${status}).`
+              );
+            }
+          });
+        channels.push(channel);
+      }
+
+      await refresh();
+    }
+
+    void start().catch((error: unknown) => {
+      console.error("ServeNext live messages failed to start.", error);
+      if (active) {
+        setErrorMessage(getErrorMessage(error));
+        setLoading(false);
+      }
+    });
+
+    return () => {
+      active = false;
+      if (refreshTimer) clearTimeout(refreshTimer);
+      channels.forEach((channel) => {
+        void supabase.removeChannel(channel);
+      });
+    };
+  }, [audience, userId]);
+
+  useEffect(() => {
+    if (!open) return;
+
+    function closeOnOutsideClick(event: PointerEvent) {
+      if (event.target instanceof Node && !panelRef.current?.contains(event.target)) {
+        setOpen(false);
+      }
+    }
+
+    function closeOnEscape(event: KeyboardEvent) {
+      if (event.key === "Escape") setOpen(false);
+    }
+
+    document.addEventListener("pointerdown", closeOnOutsideClick);
+    document.addEventListener("keydown", closeOnEscape);
+    return () => {
+      document.removeEventListener("pointerdown", closeOnOutsideClick);
+      document.removeEventListener("keydown", closeOnEscape);
+    };
+  }, [open]);
+
+  async function markAsRead(message: ReadMessage) {
+    if (message.isRead || !message.recipientId || savingMessageId) return;
+
+    setSavingMessageId(message.id);
+    setErrorMessage("");
+
+    try {
+      const isUserMessage = audience === "user";
+      const readTable = isUserMessage
+        ? "user_message_reads"
+        : "customer_message_reads";
+      const participantColumn = isUserMessage ? "user_id" : "customer_id";
+      const participantId = isUserMessage ? userId : message.recipientId;
+
+      const { data: existingReceipt, error: lookupError } = await supabase
+        .from(readTable)
+        .select("id")
+        .eq("message_id", message.id)
+        .eq(participantColumn, participantId)
+        .maybeSingle();
+      if (lookupError) throw lookupError;
+
+      const readAt = new Date().toISOString();
+      if (existingReceipt) {
+        const { error } = await supabase
+          .from(readTable)
+          .update({ is_read: true, read_at: readAt })
+          .eq("id", existingReceipt.id);
+        if (error) throw error;
+      } else {
+        const receipt =
+          audience === "user"
+            ? {
+                message_id: message.id,
+                user_id: userId,
+                is_read: true,
+                read_at: readAt,
+              }
+            : {
+                message_id: message.id,
+                customer_id: message.recipientId,
+                is_read: true,
+                read_at: readAt,
+              };
+
+        const { error } = await supabase.from(readTable).insert(receipt);
+        if (error) throw error;
+      }
+
+      setMessages((current) =>
+        current.map((item) =>
+          item.id === message.id ? { ...item, isRead: true } : item
+        )
+      );
+      setUnreadCount((current) => Math.max(0, current - 1));
+    } catch (error) {
+      console.error("ServeNext message read update failed.", error);
+      setErrorMessage(getErrorMessage(error));
+    } finally {
+      setSavingMessageId("");
+    }
+  }
+
+  return (
+    <div className="relative">
+      <button
+        aria-label={`Messages, ${unreadCount} unread`}
+        aria-expanded={open}
+        className="relative grid size-10 place-items-center rounded-xl text-[var(--muted)] transition hover:bg-[var(--background)] hover:text-[var(--brand-primary)]"
+        onClick={() => setOpen((current) => !current)}
+        type="button"
+      >
+        <MessageCircle aria-hidden="true" size={20} />
+        {unreadCount > 0 && (
+          <span className="absolute -right-1 -top-1 min-w-5 rounded-full bg-rose-600 px-1 text-center text-[10px] font-bold leading-5 text-white">
+            {unreadCount > 99 ? "99+" : unreadCount}
+          </span>
+        )}
+      </button>
+
+      {open && (
+        <section
+          aria-label="Recent messages"
+          className="absolute right-0 top-[calc(100%+0.75rem)] z-50 w-[min(22rem,calc(100vw-2rem))] overflow-hidden rounded-2xl border border-[var(--border)] bg-[var(--surface)] shadow-xl"
+          ref={panelRef}
+        >
+          <header className="flex items-center justify-between border-b border-[var(--border)] px-4 py-3">
+            <div className="flex items-center gap-2">
+              <Bell aria-hidden="true" className="text-[var(--brand-primary)]" size={17} />
+              <h2 className="text-sm font-semibold text-[var(--foreground)]">
+                Messages
+              </h2>
+            </div>
+            <span className="rounded-full bg-[var(--brand-soft)] px-2 py-1 text-[11px] font-semibold text-[var(--brand-deep)] dark:bg-[var(--brand-deep)] dark:text-[var(--brand-accent)]">
+              {unreadCount} unread
+            </span>
+          </header>
+
+          {errorMessage && (
+            <p
+              aria-live="polite"
+              className="border-b border-rose-200 bg-rose-50 px-4 py-3 text-xs text-rose-700 dark:border-rose-900 dark:bg-rose-950/30 dark:text-rose-200"
+              role="alert"
+            >
+              {errorMessage}
+            </p>
+          )}
+
+          <div className="max-h-[min(60vh,28rem)] overflow-y-auto p-2">
+            {loading ? (
+              <div className="flex items-center justify-center gap-2 py-8 text-sm text-[var(--muted)]">
+                <Loader2 aria-hidden="true" className="animate-spin" size={17} />
+                Loading messages...
+              </div>
+            ) : messages.length === 0 ? (
+              <div className="px-4 py-8 text-center">
+                <MessageCircle
+                  aria-hidden="true"
+                  className="mx-auto text-[var(--muted)]"
+                  size={22}
+                />
+                <p className="mt-2 text-sm font-medium text-[var(--foreground)]">
+                  You&apos;re all caught up
+                </p>
+                <p className="mt-1 text-xs text-[var(--muted)]">
+                  New messages will appear here.
+                </p>
+              </div>
+            ) : (
+              <ul className="grid gap-1">
+                {messages.map((message) => (
+                  <li key={message.id}>
+                    <button
+                      aria-label={
+                        message.isRead
+                          ? "Message already read"
+                          : "Mark message as read"
+                      }
+                      className="flex w-full items-start gap-3 rounded-xl px-3 py-3 text-left transition hover:bg-[var(--background)] disabled:cursor-default"
+                      disabled={message.isRead || savingMessageId === message.id}
+                      onClick={() => void markAsRead(message)}
+                      type="button"
+                    >
+                      <span className="mt-0.5 grid size-8 shrink-0 place-items-center rounded-full bg-[var(--brand-soft)] text-[var(--brand-deep)] dark:bg-[var(--brand-deep)] dark:text-[var(--brand-accent)]">
+                        {savingMessageId === message.id ? (
+                          <Loader2 aria-hidden="true" className="animate-spin" size={15} />
+                        ) : message.isRead ? (
+                          <Check aria-hidden="true" size={15} />
+                        ) : (
+                          <MessageCircle aria-hidden="true" size={15} />
+                        )}
+                      </span>
+                      <span className="min-w-0 flex-1">
+                        <span className="flex items-center justify-between gap-2">
+                          <span className="text-xs font-semibold text-[var(--foreground)]">
+                            ServeNext message
+                          </span>
+                          <time className="shrink-0 text-[10px] text-[var(--muted)]">
+                            {formatMessageTime(message.created_at)}
+                          </time>
+                        </span>
+                        <span className="mt-1 line-clamp-2 block text-xs leading-5 text-[var(--muted)]">
+                          {message.content || (
+                            <span className="inline-flex items-center gap-1">
+                              <Paperclip aria-hidden="true" size={12} />
+                              Attachment
+                            </span>
+                          )}
+                        </span>
+                        {!message.isRead && (
+                          <span className="mt-1 block text-[10px] font-medium text-[var(--brand-primary)]">
+                            Tap to mark as read
+                          </span>
+                        )}
+                      </span>
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
+        </section>
+      )}
+    </div>
+  );
+}

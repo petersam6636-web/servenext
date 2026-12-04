@@ -1,6 +1,6 @@
 import { redirect } from "next/navigation";
 import Link from "next/link";
-import { ArrowRight, Shield } from "lucide-react";
+import { ArrowRight, MessageCircle, Shield, Users } from "lucide-react";
 import { createSupabaseServerClient } from "@/lib/supabase-server";
 import { getRoleDestinationWithUserId } from "@/lib/role-routing";
 import TopNavigation from "../TopNavigation";
@@ -77,6 +77,44 @@ export default async function AdminPage({ searchParams }: AdminPageProps) {
         </section>
 
         <nav aria-label="Admin workspace" className="mt-8 grid gap-4 sm:grid-cols-2">
+          <Link
+            className="group flex items-start gap-4 rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-5 transition hover:border-[var(--brand-primary)] hover:shadow-md"
+            href={`/admin/customerMessage?id=${encodeURIComponent(user.id)}`}
+          >
+            <span className="grid size-11 shrink-0 place-items-center rounded-xl bg-[var(--brand-soft)] text-[var(--brand-deep)] dark:bg-[var(--brand-deep)] dark:text-[var(--brand-accent)]">
+              <Users aria-hidden="true" size={20} />
+            </span>
+            <span>
+              <span className="block font-semibold">Message customers</span>
+              <span className="mt-1 block text-sm leading-5 text-[var(--muted)]">
+                Open private customer conversations.
+              </span>
+            </span>
+            <ArrowRight
+              aria-hidden="true"
+              className="ml-auto mt-1 shrink-0 text-[var(--muted)] transition group-hover:translate-x-1 group-hover:text-[var(--brand-primary)]"
+              size={18}
+            />
+          </Link>
+          <Link
+            className="group flex items-start gap-4 rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-5 transition hover:border-[var(--brand-primary)] hover:shadow-md"
+            href={`/admin/userMessages?id=${encodeURIComponent(user.id)}`}
+          >
+            <span className="grid size-11 shrink-0 place-items-center rounded-xl bg-[var(--brand-soft)] text-[var(--brand-deep)] dark:bg-[var(--brand-deep)] dark:text-[var(--brand-accent)]">
+              <MessageCircle aria-hidden="true" size={20} />
+            </span>
+            <span>
+              <span className="block font-semibold">Message platform users</span>
+              <span className="mt-1 block text-sm leading-5 text-[var(--muted)]">
+                Open private platform-user conversations.
+              </span>
+            </span>
+            <ArrowRight
+              aria-hidden="true"
+              className="ml-auto mt-1 shrink-0 text-[var(--muted)] transition group-hover:translate-x-1 group-hover:text-[var(--brand-primary)]"
+              size={18}
+            />
+          </Link>
           <Link
             className="group flex items-start gap-4 rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-5 transition hover:border-[var(--brand-primary)] hover:shadow-md"
             href="/"

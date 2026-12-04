@@ -71,7 +71,7 @@ export default async function UserPage({ searchParams }: UserPageProps) {
             User workspace
           </h1>
           <p className="mt-3 max-w-xl text-sm leading-6 text-[var(--muted)] sm:text-base">
-            Access your account tools and move between ServeNext portal views.
+            Access your user workspace and its available ServeNext navigation.
           </p>
         </section>
 
@@ -94,15 +94,15 @@ export default async function UserPage({ searchParams }: UserPageProps) {
             className="flex items-center gap-4 rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-5 font-semibold transition hover:border-[var(--brand-primary)] hover:shadow-md"
             href={`/user?id=${encodeURIComponent(user.id)}`}
           >
-              <span className="grid size-11 place-items-center rounded-xl bg-[var(--brand-soft)] text-[var(--brand-deep)] dark:bg-[var(--brand-deep)] dark:text-[var(--brand-accent)]">
-                <UserRound aria-hidden="true" size={20} />
-              </span>
-              User portal
-              <ArrowRight
-                aria-hidden="true"
-                className="ml-auto text-[var(--muted)]"
-                size={18}
-              />
+            <span className="grid size-11 place-items-center rounded-xl bg-[var(--brand-soft)] text-[var(--brand-deep)] dark:bg-[var(--brand-deep)] dark:text-[var(--brand-accent)]">
+              <UserRound aria-hidden="true" size={20} />
+            </span>
+            User portal
+            <ArrowRight
+              aria-hidden="true"
+              className="ml-auto text-[var(--muted)]"
+              size={18}
+            />
           </Link>
         </nav>
       </div>

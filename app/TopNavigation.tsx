@@ -17,6 +17,7 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import type { WorkspaceProfile } from "./WorkspaceProfileContext";
+import LiveMessageCenter from "./LiveMessageCenter";
 import { getRoleDestinationWithUserId } from "@/lib/role-routing";
 import { supabase } from "@/lib/supabase-client";
 import {
@@ -166,6 +167,12 @@ export default function TopNavigation({
         </nav>
 
         <div className="relative flex items-center justify-self-end gap-2">
+          {profile && userId && role !== "admin" && (
+            <LiveMessageCenter
+              audience={role === "user" ? "user" : "customer"}
+              userId={userId}
+            />
+          )}
           <button
             aria-label={`Switch to ${theme === "light" ? "dark" : "light"} mode`}
             className="grid size-10 place-items-center rounded-xl text-[var(--muted)] transition hover:bg-[var(--background)] hover:text-[var(--brand-primary)]"
