@@ -20,7 +20,6 @@ import {
   MessageCircle,
   Paperclip,
   Send,
-  UserRound,
   Users,
   X,
 } from "lucide-react";
@@ -962,7 +961,7 @@ export default function AdminDirectMessageWorkspace({
                   type="button"
                   onClick={() => setMobileChatOpen(false)}
                   className="flex size-9 shrink-0 items-center justify-center rounded-full text-slate-500 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-[#245447] md:hidden"
-                  aria-label="Back to contacts"
+                  aria-label="Back to broadcast groups"
                 >
                   <ArrowLeft size={20} />
                 </button>
