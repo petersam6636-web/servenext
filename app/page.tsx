@@ -5,6 +5,44 @@ import { createSupabaseServerClient } from "@/lib/supabase-server";
 import LoadingBars from "./LoadingBars";
 import Workspace from "./Workspace";
 
+type DiagnosticError = {
+  code?: string;
+  message: string;
+  details?: string | null;
+  hint?: string | null;
+};
+
+function formatDiagnosticError(error: DiagnosticError) {
+  return [
+    error.code ? `Code: ${error.code}` : null,
+    `Message: ${error.message}`,
+    error.details ? `Details: ${error.details}` : null,
+    error.hint ? `Hint: ${error.hint}` : null,
+  ]
+    .filter(Boolean)
+    .join("\n");
+}
+
+function AccountDataError({
+  title,
+  message,
+}: {
+  title: string;
+  message: string;
+}) {
+  return (
+    <main className="auth-page">
+      <section aria-labelledby="account-error-title" className="auth-panel">
+        <h1 id="account-error-title">{title}</h1>
+        <pre className="account-error-message">{message}</pre>
+        <a className="account-error-link" href="/register">
+          Return to sign in
+        </a>
+      </section>
+    </main>
+  );
+}
+
 function isUserRole(role: string): role is UserRole {
   return role === "customer" || role === "user" || role === "admin";
 }
@@ -21,7 +59,12 @@ async function AuthenticatedHome() {
       code: authError.code,
       message: authError.message,
     });
-    redirect("/register?error=session_check");
+    return (
+      <AccountDataError
+        message={formatDiagnosticError(authError)}
+        title="We could not verify your session"
+      />
+    );
   }
 
   if (!user) {
@@ -46,24 +89,48 @@ async function AuthenticatedHome() {
       code: roleResult.error.code,
       message: roleResult.error.message,
     });
-    redirect("/register?error=role_check");
+    return (
+      <AccountDataError
+        message={formatDiagnosticError(roleResult.error)}
+        title="We could not verify your account role"
+      />
+    );
   }
 
   if (profileResult.error) {
-    console.error("Unable to load the ServeNext profile; using auth details.", {
+    console.error("Unable to load the ServeNext profile.", {
       code: profileResult.error.code,
       message: profileResult.error.message,
     });
+    return (
+      <AccountDataError
+        message={formatDiagnosticError(profileResult.error)}
+        title="We could not load your profile"
+      />
+    );
   }
 
   const role = roleResult.data?.role;
-  if (!role || !isUserRole(role)) {
-    redirect("/register?error=account_setup");
+  if (!role) {
+    return (
+      <AccountDataError
+        message="No role row was returned for this signed-in account. The Supabase auth trigger should create a roles row with role 'customer' for new sign-ups."
+        title="Your account role is not set up"
+      />
+    );
+  }
+  if (!isUserRole(role)) {
+    return (
+      <AccountDataError
+        message={`The roles table returned an unsupported role: ${role}`}
+        title="Your account role is not supported"
+      />
+    );
   }
   if (role === "admin") redirect("/admin");
   if (role === "user") redirect("/user");
 
-  const profile = (profileResult.error ? null : profileResult.data) as Pick<
+  const profile = profileResult.data as Pick<
     Profile,
     "full_name" | "email" | "profile_image"
   > | null;

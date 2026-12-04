@@ -877,6 +877,29 @@ input:focus-visible {
   font-weight: 650;
 }
 
+.account-error-message {
+  margin: 14px 0;
+  color: var(--muted);
+  font-family: inherit;
+  font-size: 13px;
+  line-height: 1.55;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.account-error-link {
+  display: inline-block;
+  margin-top: 8px;
+  color: var(--brand-primary);
+  font-size: 14px;
+  font-weight: 650;
+  text-decoration: none;
+}
+
+.account-error-link:hover {
+  text-decoration: underline;
+}
+
 @media (max-width: 900px) {
   .brand-area {
     flex-basis: 210px;
