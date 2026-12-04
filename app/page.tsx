@@ -3,6 +3,8 @@ import { redirect } from "next/navigation";
 import { ArrowRight, Inbox, Settings, UserRound } from "lucide-react";
 import { getRoleDestination } from "@/lib/role-routing";
 import { createSupabaseServerClient } from "@/lib/supabase-server";
+import TopNavigation from "./TopNavigation";
+import type { WorkspaceProfile } from "./WorkspaceProfileContext";
 
 const customerLinks = [
   {
@@ -33,6 +35,7 @@ const customerLinks = [
 
 export default async function Page() {
   const supabase = await createSupabaseServerClient();
+  let signedInProfile: WorkspaceProfile | null = null;
   const {
     data: { user },
     error: authError,
@@ -64,29 +67,34 @@ export default async function Page() {
     const destination = getRoleDestination(data?.role);
     if (!destination) redirect("/register?error=role_check");
     if (destination !== "/") redirect(destination);
+
+    const { data: profile, error: profileError } = await supabase
+      .from("profiles")
+      .select("full_name,email,profile_image")
+      .eq("user_id", user.id)
+      .maybeSingle();
+
+    if (profileError) {
+      console.error("Unable to load the ServeNext profile.", {
+        code: profileError.code,
+        message: profileError.message,
+      });
+    }
+
+    signedInProfile = {
+      fullName:
+        profile?.full_name || user.email?.split("@")[0] || "ServeNext user",
+      email: profile?.email || user.email || "",
+      profileImage: profile?.profile_image || null,
+    };
   }
 
   return (
-    <main className="min-h-dvh bg-[var(--background)] px-5 py-8 text-[var(--foreground)] sm:px-8 sm:py-12">
+    <>
+      <TopNavigation profile={signedInProfile} />
+      <main className="min-h-dvh bg-[var(--background)] px-5 py-8 text-[var(--foreground)] sm:px-8 sm:py-12">
       <div className="mx-auto max-w-5xl">
-        <header className="flex items-center justify-between gap-4">
-          <Link
-            className="text-xl font-bold tracking-tight text-[var(--brand-deep)] dark:text-[var(--brand-accent)]"
-            href="/"
-          >
-            ServeNext
-          </Link>
-          {!user && (
-            <Link
-              className="rounded-xl bg-[var(--brand-primary)] px-4 py-2.5 text-sm font-semibold text-white hover:bg-[var(--brand-bright)]"
-              href="/register"
-            >
-              Sign in
-            </Link>
-          )}
-        </header>
-
-        <section className="mt-14 rounded-3xl border border-[var(--border)] bg-[var(--surface)] p-7 shadow-sm sm:mt-20 sm:p-10">
+        <section className="mt-8 rounded-3xl border border-[var(--border)] bg-[var(--surface)] p-7 shadow-sm sm:mt-12 sm:p-10">
           <p className="text-sm font-semibold text-[var(--brand-primary)]">
             Smart waiting. Better serving.
           </p>
@@ -137,6 +145,7 @@ export default async function Page() {
           </Link>
         </nav>
       </div>
-    </main>
+      </main>
+    </>
   );
 }

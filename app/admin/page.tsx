@@ -2,6 +2,7 @@ import { redirect } from "next/navigation";
 import Link from "next/link";
 import { ArrowRight, Inbox, Settings, Users } from "lucide-react";
 import { createSupabaseServerClient } from "@/lib/supabase-server";
+import TopNavigation from "../TopNavigation";
 
 const adminLinks = [
   {
@@ -36,28 +37,29 @@ export default async function AdminPage() {
     data: { user },
   } = await supabase.auth.getUser();
   if (!user) redirect("/register");
+  const { data: profile, error: profileError } = await supabase
+    .from("profiles")
+    .select("full_name,email,profile_image")
+    .eq("user_id", user.id)
+    .maybeSingle();
+  if (profileError) {
+    console.error("Unable to load the ServeNext profile.", {
+      code: profileError.code,
+      message: profileError.message,
+    });
+  }
+  const signedInProfile = {
+    fullName: profile?.full_name || user.email?.split("@")[0] || "ServeNext user",
+    email: profile?.email || user.email || "",
+    profileImage: profile?.profile_image || null,
+  };
 
   return (
-    <main className="min-h-dvh bg-[var(--background)] px-5 py-8 text-[var(--foreground)] sm:px-8 sm:py-12">
+    <>
+      <TopNavigation profile={signedInProfile} />
+      <main className="min-h-dvh bg-[var(--background)] px-5 py-8 text-[var(--foreground)] sm:px-8 sm:py-12">
       <div className="mx-auto max-w-5xl">
-        <header className="flex flex-wrap items-center justify-between gap-4">
-          <Link
-            className="text-xl font-bold tracking-tight text-[var(--brand-deep)] dark:text-[var(--brand-accent)]"
-            href="/"
-          >
-            ServeNext
-          </Link>
-          <nav aria-label="Portal navigation" className="flex gap-4 text-sm">
-            <Link className="text-[var(--muted)] hover:text-[var(--brand-primary)]" href="/">
-              Customer
-            </Link>
-            <Link className="text-[var(--muted)] hover:text-[var(--brand-primary)]" href="/user">
-              User
-            </Link>
-          </nav>
-        </header>
-
-        <section className="mt-12 rounded-3xl border border-[var(--border)] bg-[var(--surface)] p-7 shadow-sm sm:mt-16 sm:p-10">
+        <section className="mt-8 rounded-3xl border border-[var(--border)] bg-[var(--surface)] p-7 shadow-sm sm:mt-12 sm:p-10">
           <p className="text-sm font-semibold text-[var(--brand-primary)]">
             ServeNext portal
           </p>
@@ -95,6 +97,7 @@ export default async function AdminPage() {
           ))}
         </nav>
       </div>
-    </main>
+      </main>
+    </>
   );
 }
