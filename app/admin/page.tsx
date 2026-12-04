@@ -26,26 +26,32 @@ export default async function AdminPage() {
     data: { user },
   } = await supabase.auth.getUser();
   if (!user) redirect("/register");
-  const { data: roleData, error: roleError } = await supabase
-    .from("roles")
-    .select("role")
-    .eq("user_id", user.id)
-    .maybeSingle();
-  if (roleError || (roleData?.role && !getRoleDestination(roleData.role))) {
-    if (roleError) {
-      console.error("Unable to load the ServeNext account role.", {
-        code: roleError.code,
-        message: roleError.message,
-      });
-    }
+  const [roleResult, profileResult] = await Promise.all([
+    supabase
+      .from("roles")
+      .select("role")
+      .eq("user_id", user.id)
+      .maybeSingle(),
+    supabase
+      .from("profiles")
+      .select("full_name,email,profile_image")
+      .eq("user_id", user.id)
+      .maybeSingle(),
+  ]);
+  if (roleResult.error) {
+    console.error("Unable to load the ServeNext account role.", {
+      code: roleResult.error.code,
+      message: roleResult.error.message,
+    });
     redirect("/register?error=role_check");
   }
-  const role = roleData?.role?.trim().toLowerCase() || "customer";
-  const { data: profile, error: profileError } = await supabase
-    .from("profiles")
-    .select("full_name,email,profile_image")
-    .eq("user_id", user.id)
-    .maybeSingle();
+  const role = roleResult.data?.role?.trim().toLowerCase();
+  if (role !== "admin") {
+    const destination = getRoleDestination(role);
+    if (!role) redirect("/");
+    redirect(destination ?? "/");
+  }
+  const { data: profile, error: profileError } = profileResult;
   if (profileError) {
     console.error("Unable to load the ServeNext profile.", {
       code: profileError.code,

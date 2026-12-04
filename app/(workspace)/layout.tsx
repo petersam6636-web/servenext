@@ -95,7 +95,8 @@ async function AuthenticatedWorkspace({ children }: { children: ReactNode }) {
     );
   }
 
-  const role = roleResult.data?.role?.trim().toLowerCase() || "customer";
+  const role = roleResult.data?.role?.trim().toLowerCase();
+  if (!role) redirect("/");
   const destination = getRoleDestination(role);
   if (!destination) {
     return (

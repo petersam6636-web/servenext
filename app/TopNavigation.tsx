@@ -12,6 +12,7 @@ import {
   UserRound,
   X,
 } from "lucide-react";
+import Image from "next/image";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
@@ -187,10 +188,13 @@ export default function TopNavigation({
                 type="button"
               >
                 {profile.profileImage ? (
-                  <img
+                  <Image
                     alt=""
                     className="size-full object-cover"
+                    height={40}
+                    unoptimized
                     src={profile.profileImage}
+                    width={40}
                   />
                 ) : (
                   <span aria-hidden="true" className="text-xs font-bold">
