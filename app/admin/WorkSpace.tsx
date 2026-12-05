@@ -151,22 +151,6 @@ function getAllowedAttachmentType(file: File): string | null {
 }
 
 async function getBroadcastRecipientIds(audience: Audience): Promise<string[]> {
-  if (audience === "customer") {
-    const { data, error } = await supabase
-      .from("customers")
-      .select("id,user_id")
-      .not("user_id", "is", null);
-    if (error) throw error;
-
-    return [
-      ...new Set(
-        (data ?? [])
-          .map((row) => row.id)
-          .filter((id): id is string => typeof id === "string" && id.length > 0)
-      ),
-    ];
-  }
-
   const { data, error } = await supabase.from("roles").select("user_id,role");
   if (error) throw error;
 
@@ -177,16 +161,32 @@ async function getBroadcastRecipientIds(audience: Audience): Promise<string[]> {
       .map((row) => readString(row, "user_id"))
       .filter(Boolean)
   );
-  const recipientIds = new Set<string>();
+  const audienceRole = audience === "customer" ? "customer" : "user";
+  const roleUserIds = [
+    ...new Set(
+      roleRows
+        .filter((row) => readString(row, "role").toLowerCase() === audienceRole)
+        .map((row) => readString(row, "user_id"))
+        .filter((userId) => userId && !adminIds.has(userId))
+    ),
+  ];
 
-  for (const row of roleRows) {
-    const userId = readString(row, "user_id");
-    const role = readString(row, "role").toLowerCase();
-    if (!userId || !role || role === "admin" || role === "customer") continue;
-    if (!adminIds.has(userId)) recipientIds.add(userId);
-  }
+  if (audience === "user") return roleUserIds;
+  if (roleUserIds.length === 0) return [];
 
-  return [...recipientIds];
+  const { data: customers, error: customersError } = await supabase
+    .from("customers")
+    .select("id,user_id")
+    .in("user_id", roleUserIds);
+  if (customersError) throw customersError;
+
+  return [
+    ...new Set(
+      (customers ?? [])
+        .map((row) => row.id)
+        .filter((id): id is string => typeof id === "string" && id.length > 0)
+    ),
+  ];
 }
 
 
@@ -315,7 +315,7 @@ export default function AdminDirectMessageWorkspace({
               name: groupName,
               email: `${recipientIds.length} recipients`,
               avatar: null,
-              role: "Group conversation",
+              role: "Role-based broadcast",
               recipientIds,
             },
           ]
@@ -1069,7 +1069,7 @@ export default function AdminDirectMessageWorkspace({
                       </div>
 
                       <h3 className="mt-4 text-sm font-semibold">
-                        Start a group conversation
+                        No broadcast messages yet
                       </h3>
 
                       <p className="mt-1 max-w-xs text-xs leading-5 text-slate-500 dark:text-emerald-100/60">
@@ -1382,7 +1382,7 @@ export default function AdminDirectMessageWorkspace({
 
             <div className="mt-6 flex items-center gap-2 rounded-full border border-emerald-100 bg-white px-4 py-2 text-xs font-medium text-emerald-700 dark:border-[#245447] dark:bg-[#102820] dark:text-emerald-300">
               <CheckCheck size={15} />
-              Individual conversations
+              Role-based broadcast · recipients cannot reply
             </div>
 
           </div>

@@ -333,8 +333,6 @@ export type ConversationUpdate = Partial<
 
 export interface CustomerMessage {
   id: string;
-  customer_id: string;
-  sender_id: string;
   content: string;
   pdf_image: string | null;
   created_at: string;
@@ -342,8 +340,6 @@ export interface CustomerMessage {
 
 export interface CustomerMessageInsert {
   id?: string;
-  customer_id: string;
-  sender_id: string;
   content: string;
   pdf_image?: string | null;
   created_at?: string;
@@ -408,8 +404,6 @@ export interface CustomerMessageWithReads
 
 export interface UserMessage {
   id: string;
-  user_id: string;
-  sender_id: string;
   content: string;
   pdf_image: string | null;
   created_at: string;
@@ -417,8 +411,6 @@ export interface UserMessage {
 
 export interface UserMessageInsert {
   id?: string;
-  user_id: string;
-  sender_id: string;
   content: string;
   pdf_image?: string | null;
   created_at?: string;

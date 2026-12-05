@@ -190,6 +190,17 @@ export default function LiveMessageCenter({
     }
 
     async function start() {
+      const { data: roleRow, error: roleError } = await supabase
+        .from("roles")
+        .select("role")
+        .eq("user_id", userId)
+        .maybeSingle();
+
+      if (roleError) throw roleError;
+      if (roleRow?.role?.trim().toLowerCase() !== audience) {
+        throw new Error("This message group is not available for your account role.");
+      }
+
       if (audience === "customer") {
         const { data, error } = await supabase
           .from("customers")
