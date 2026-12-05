@@ -12,6 +12,10 @@ import {
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { supabase } from "@/lib/supabase-client";
+import type {
+  CustomerMessageReadInsert,
+  UserMessageReadInsert,
+} from "@/types";
 
 type Audience = "customer" | "user";
 
@@ -397,7 +401,7 @@ export default function LiveMessageCenter({
           .eq("id", existingReceipt.id);
         if (error) throw error;
       } else {
-        const receipt =
+        const receipt: UserMessageReadInsert | CustomerMessageReadInsert =
           audience === "user"
             ? {
                 message_id: message.id,

@@ -28,6 +28,7 @@ import {
 import Link from "next/link";
 
 import { supabase } from "@/lib/supabase-client";
+import { uploadImage } from "@/lib/upload-image";
 import type { CustomerMessageInsert, UserMessageInsert } from "@/types";
 
 
@@ -634,20 +635,24 @@ export default function AdminDirectMessageWorkspace({
           throw new Error("Choose a supported image or PDF attachment.");
         }
 
-        const safeName = makeSafeFileName(attachment.name);
+        if (contentType.startsWith("image/")) {
+          const uploadedImage = await uploadImage(attachment, attachmentBucket);
+          uploadedPath = uploadedImage.path;
+        } else {
+          const safeName = makeSafeFileName(attachment.name);
+          uploadedPath =
+            `${adminId}/${Date.now()}-${crypto.randomUUID()}-${safeName}`;
 
-        uploadedPath =
-          `admin-messages/${audience}/${selectedContact.id}/${Date.now()}-${crypto.randomUUID()}-${safeName}`;
+          const { error: uploadError } = await supabase.storage
+            .from(attachmentBucket)
+            .upload(uploadedPath, attachment, {
+              cacheControl: "3600",
+              upsert: false,
+              contentType,
+            });
 
-        const { error: uploadError } = await supabase.storage
-          .from(attachmentBucket)
-          .upload(uploadedPath, attachment, {
-            cacheControl: "3600",
-            upsert: false,
-            contentType,
-          });
-
-        if (uploadError) throw uploadError;
+          if (uploadError) throw uploadError;
+        }
       }
 
       const messagePayload = {
