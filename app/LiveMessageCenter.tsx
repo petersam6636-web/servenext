@@ -10,7 +10,7 @@ import {
   Paperclip,
 } from "lucide-react";
 import Link from "next/link";
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { supabase } from "@/lib/supabase-client";
 import type {
   CustomerMessageReadInsert,
@@ -89,6 +89,7 @@ export default function LiveMessageCenter({
   const [errorMessage, setErrorMessage] = useState("");
   const [savingMessageId, setSavingMessageId] = useState("");
   const panelRef = useRef<HTMLDivElement>(null);
+  const autoReadInProgress = useRef(false);
 
   useEffect(() => {
     let active = true;
@@ -194,13 +195,23 @@ export default function LiveMessageCenter({
               };
             }
 
-            const { data, error } = await supabase.storage
-              .from(attachmentBucket)
-              .createSignedUrl(path, 60 * 60);
-            if (error) {
+            let { data: signedFile, error: signError } =
+              await supabase.storage
+                .from(attachmentBucket)
+                .createSignedUrl(path, 60 * 60);
+
+            if (signError && path.startsWith("admin-messages/")) {
+              const legacyResult = await supabase.storage
+                .from("docu")
+                .createSignedUrl(path, 60 * 60);
+              signedFile = legacyResult.data;
+              signError = legacyResult.error;
+            }
+
+            if (signError) {
               console.error("ServeNext broadcast attachment could not be opened.", {
                 path,
-                message: error.message,
+                message: signError.message,
               });
               return {
                 ...row,
@@ -211,7 +222,7 @@ export default function LiveMessageCenter({
 
             return {
               ...row,
-              attachmentUrl: data?.signedUrl ?? null,
+              attachmentUrl: signedFile?.signedUrl ?? null,
               attachmentKind,
             };
           })
@@ -371,8 +382,8 @@ export default function LiveMessageCenter({
     };
   }, [open]);
 
-  async function markAsRead(message: ReadMessage) {
-    if (message.isRead || !message.recipientId || savingMessageId) return;
+  const markAsRead = useCallback(async (message: ReadMessage) => {
+    if (message.isRead || !message.recipientId) return;
 
     setSavingMessageId(message.id);
     setErrorMessage("");
@@ -432,7 +443,27 @@ export default function LiveMessageCenter({
     } finally {
       setSavingMessageId("");
     }
-  }
+  }, [audience, userId]);
+
+  useEffect(() => {
+    if ((!isInbox && !open) || autoReadInProgress.current) return;
+
+    const unreadMessages = messages.filter(
+      (message) => !message.isRead && message.recipientId
+    );
+    if (unreadMessages.length === 0) return;
+
+    autoReadInProgress.current = true;
+    void (async () => {
+      try {
+        for (const message of unreadMessages) {
+          await markAsRead(message);
+        }
+      } finally {
+        autoReadInProgress.current = false;
+      }
+    })();
+  }, [isInbox, markAsRead, messages, open]);
 
   if (isInbox) {
     return (
@@ -576,32 +607,12 @@ export default function LiveMessageCenter({
                       </p>
                     )}
 
-                    <footer className="mt-4 flex justify-end border-t border-[var(--border)] pt-3">
-                      <button
-                        aria-label={
-                          !message.recipientId
-                            ? "Read tracking unavailable for this account"
-                            : message.isRead
-                              ? "Message already read"
-                              : "Mark message as read"
-                        }
-                        className="rounded-full px-3 py-1.5 text-xs font-semibold text-[var(--brand-primary)] transition hover:bg-[var(--brand-soft)] disabled:cursor-default disabled:text-[var(--muted)] disabled:hover:bg-transparent"
-                        disabled={
-                          message.isRead ||
-                          !message.recipientId ||
-                          savingMessageId === message.id
-                        }
-                        onClick={() => void markAsRead(message)}
-                        type="button"
-                      >
-                        {savingMessageId === message.id
-                          ? "Saving..."
-                          : message.isRead
-                            ? "Read"
-                            : message.recipientId
-                              ? "Mark as read"
-                              : "Read status unavailable"}
-                      </button>
+                    <footer className="mt-4 flex justify-end border-t border-[var(--border)] pt-3 text-xs text-[var(--muted)]">
+                      {savingMessageId === message.id
+                        ? "Marking as read..."
+                        : message.recipientId
+                          ? "Read status updates automatically when opened."
+                          : "Read status unavailable for this account."}
                     </footer>
                   </article>
                 </li>
@@ -682,23 +693,7 @@ export default function LiveMessageCenter({
               <ul className="grid gap-1">
                 {messages.map((message) => (
                   <li key={message.id}>
-                    <button
-                      aria-label={
-                        !message.recipientId
-                          ? "Read tracking unavailable for this account"
-                          : message.isRead
-                          ? "Message already read"
-                          : "Mark message as read"
-                      }
-                      className="flex w-full items-start gap-3 rounded-xl px-3 py-3 text-left transition hover:bg-[var(--background)] disabled:cursor-default"
-                      disabled={
-                        message.isRead ||
-                        !message.recipientId ||
-                        savingMessageId === message.id
-                      }
-                      onClick={() => void markAsRead(message)}
-                      type="button"
-                    >
+                    <div className="flex w-full items-start gap-3 rounded-xl px-3 py-3 text-left">
                       <span className="mt-0.5 grid size-8 shrink-0 place-items-center rounded-full bg-[var(--brand-soft)] text-[var(--brand-deep)] dark:bg-[var(--brand-deep)] dark:text-[var(--brand-accent)]">
                         {savingMessageId === message.id ? (
                           <Loader2 aria-hidden="true" className="animate-spin" size={15} />
@@ -742,7 +737,7 @@ export default function LiveMessageCenter({
                         )}
                         {!message.isRead && message.recipientId && (
                           <span className="mt-1 block text-[10px] font-medium text-[var(--brand-primary)]">
-                            Tap to mark as read
+                            Marking as read when opened
                           </span>
                         )}
                         {!message.recipientId && (
@@ -751,7 +746,7 @@ export default function LiveMessageCenter({
                           </span>
                         )}
                       </span>
-                    </button>
+                    </div>
                   </li>
                 ))}
               </ul>
