@@ -1,6 +1,6 @@
 "use client";
 
-import { LogOut, Save } from "lucide-react";
+import { LogOut, Save, UserRoundPlus } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import type { FormEvent } from "react";
@@ -14,6 +14,7 @@ export default function SettingsPanel() {
   const [profileImage, setProfileImage] = useState(profile.profileImage ?? "");
   const [profilePending, setProfilePending] = useState(false);
   const [signOutPending, setSignOutPending] = useState(false);
+  const [becomeUserPending, setBecomeUserPending] = useState(false);
   const [settingsMessage, setSettingsMessage] = useState("");
   const [settingsError, setSettingsError] = useState("");
 
@@ -95,6 +96,49 @@ export default function SettingsPanel() {
     }
   }
 
+  async function becomeUser() {
+    if (
+      !window.confirm(
+        "Are you sure you want to become a user and register a project?"
+      )
+    ) {
+      return;
+    }
+
+    setBecomeUserPending(true);
+    setSettingsError("");
+    setSettingsMessage("");
+
+    try {
+      const {
+        data: { user },
+        error: userError,
+      } = await supabase.auth.getUser();
+      if (userError) throw userError;
+      if (!user) throw new Error("Your session has expired. Please sign in again.");
+
+      const { data, error } = await supabase
+        .from("roles")
+        .update({ role: "user" })
+        .eq("user_id", user.id)
+        .eq("role", "customer")
+        .select("user_id")
+        .maybeSingle();
+      if (error) throw error;
+      if (!data) {
+        throw new Error("Your customer role could not be updated.");
+      }
+
+      router.replace("/registerproject");
+    } catch (error) {
+      console.error("ServeNext customer-to-user role change failed.", error);
+      setSettingsError(
+        "We could not update your account role. Please try again."
+      );
+      setBecomeUserPending(false);
+    }
+  }
+
   return (
     <section aria-labelledby="settings-title" className="settings-panel">
       <div className="settings-heading">
@@ -133,6 +177,21 @@ export default function SettingsPanel() {
           {profilePending ? "Saving..." : "Save changes"}
         </button>
       </form>
+      <div className="settings-signout">
+        <div>
+          <h2>Register a project</h2>
+          <p>Become a ServeNext user to register and manage a project.</p>
+        </div>
+        <button
+          className="settings-save-button"
+          disabled={becomeUserPending}
+          onClick={becomeUser}
+          type="button"
+        >
+          <UserRoundPlus aria-hidden="true" size={16} />
+          {becomeUserPending ? "Updating account..." : "Become a user"}
+        </button>
+      </div>
       <div className="settings-signout">
         <div>
           <h2>Sign out</h2>
