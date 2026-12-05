@@ -620,9 +620,6 @@ export default function AdminDirectMessageWorkspace({
 
     try {
       const recipientIds = await getBroadcastRecipientIds(audience);
-      if (recipientIds.length === 0) {
-        throw new Error("There are no eligible recipients in this group.");
-      }
 
       const groupContact: Contact = {
         ...selectedContact,
@@ -683,9 +680,13 @@ export default function AdminDirectMessageWorkspace({
       }
 
       setSuccessMessage(
-        `Message sent to ${recipientIds.length} ${
-          isCustomerChat ? "customers" : "platform users"
-        }.`
+        recipientIds.length > 0
+          ? `Broadcast sent to ${recipientIds.length} ${
+              isCustomerChat ? "customers" : "platform users"
+            }.`
+          : `Broadcast saved for the ${
+              isCustomerChat ? "customer" : "user"
+            } group. New members will see it when they sign in.`
       );
 
       await loadMessages(groupContact);

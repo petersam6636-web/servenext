@@ -68,16 +68,6 @@ export default function LiveMessageCenter({
       const version = ++refreshVersion;
 
       try {
-        if (recipientIds.length === 0) {
-          if (active && version === refreshVersion) {
-            setMessages([]);
-            setUnreadCount(0);
-            setLoading(false);
-            setErrorMessage("");
-          }
-          return;
-        }
-
         const messageQuery =
           audience === "user"
             ? supabase
@@ -100,11 +90,13 @@ export default function LiveMessageCenter({
                 .select("id", { count: "exact", head: true })
                 .eq("user_id", userId)
                 .eq("is_read", true)
-            : supabase
-                .from("customer_message_reads")
-                .select("id", { count: "exact", head: true })
-                .in("customer_id", recipientIds)
-                .eq("is_read", true);
+            : recipientIds.length > 0
+              ? supabase
+                  .from("customer_message_reads")
+                  .select("id", { count: "exact", head: true })
+                  .in("customer_id", recipientIds)
+                  .eq("is_read", true)
+              : Promise.resolve({ count: 0, error: null });
 
         const [messageResult, readCountResult] = await Promise.all([
           messageQuery,
@@ -117,7 +109,7 @@ export default function LiveMessageCenter({
         const messageIds = rows.map((row) => row.id);
         let receiptRows: DatabaseRow[] = [];
 
-        if (messageIds.length > 0) {
+        if (messageIds.length > 0 && (audience === "user" || recipientIds.length > 0)) {
           const receiptResult =
             audience === "user"
               ? await supabase
@@ -216,18 +208,37 @@ export default function LiveMessageCenter({
         audience === "user" ? "user_message_reads" : "customer_message_reads";
       const participantColumn = audience === "user" ? "user_id" : "customer_id";
 
+      function handleSubscriptionStatus(
+        status: string,
+        error: { message: string } | null
+      ) {
+        if (
+          active &&
+          (status === "CHANNEL_ERROR" || status === "TIMED_OUT")
+        ) {
+          setErrorMessage(
+            error?.message ?? `Live updates unavailable (${status}).`
+          );
+        }
+      }
+
+      const messageChannel = supabase
+        .channel(`live-broadcasts-${audience}-${userId}`)
+        .on(
+          "postgres_changes",
+          {
+            event: "*",
+            schema: "public",
+            table: messageTable,
+          },
+          scheduleRefresh
+        )
+        .subscribe(handleSubscriptionStatus);
+      channels.push(messageChannel);
+
       for (const recipientId of recipientIds) {
-        const channel = supabase
-          .channel(`live-messages-${audience}-${userId}-${recipientId}`)
-          .on(
-            "postgres_changes",
-            {
-              event: "*",
-              schema: "public",
-              table: messageTable,
-            },
-            scheduleRefresh
-          )
+        const readChannel = supabase
+          .channel(`live-broadcast-reads-${audience}-${userId}-${recipientId}`)
           .on(
             "postgres_changes",
             {
@@ -238,17 +249,8 @@ export default function LiveMessageCenter({
             },
             scheduleRefresh
           )
-          .subscribe((status, error) => {
-            if (
-              active &&
-              (status === "CHANNEL_ERROR" || status === "TIMED_OUT")
-            ) {
-              setErrorMessage(
-                error?.message ?? `Live updates unavailable (${status}).`
-              );
-            }
-          });
-        channels.push(channel);
+          .subscribe(handleSubscriptionStatus);
+        channels.push(readChannel);
       }
 
       await refresh();
@@ -426,12 +428,18 @@ export default function LiveMessageCenter({
                   <li key={message.id}>
                     <button
                       aria-label={
-                        message.isRead
+                        !message.recipientId
+                          ? "Read tracking unavailable for this account"
+                          : message.isRead
                           ? "Message already read"
                           : "Mark message as read"
                       }
                       className="flex w-full items-start gap-3 rounded-xl px-3 py-3 text-left transition hover:bg-[var(--background)] disabled:cursor-default"
-                      disabled={message.isRead || savingMessageId === message.id}
+                      disabled={
+                        message.isRead ||
+                        !message.recipientId ||
+                        savingMessageId === message.id
+                      }
                       onClick={() => void markAsRead(message)}
                       type="button"
                     >
@@ -461,9 +469,14 @@ export default function LiveMessageCenter({
                             </span>
                           )}
                         </span>
-                        {!message.isRead && (
+                        {!message.isRead && message.recipientId && (
                           <span className="mt-1 block text-[10px] font-medium text-[var(--brand-primary)]">
                             Tap to mark as read
+                          </span>
+                        )}
+                        {!message.recipientId && (
+                          <span className="mt-1 block text-[10px] text-[var(--muted)]">
+                            Read tracking is unavailable for this account.
                           </span>
                         )}
                       </span>
