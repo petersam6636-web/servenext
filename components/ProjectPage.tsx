@@ -274,12 +274,6 @@ export default function ProjectPage({
             );
             break;
 
-          case error.TIMEOUT:
-            setLocationMessage(
-              "Location detection timed out. Please try again."
-            );
-            break;
-
           default:
             setLocationMessage(
               "Something went wrong while detecting your location."
@@ -289,7 +283,6 @@ export default function ProjectPage({
 
       {
         enableHighAccuracy: false,
-        timeout: 15000,
         maximumAge: 600000,
       }
     );
