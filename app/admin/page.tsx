@@ -87,7 +87,8 @@ export default async function AdminPage({ searchParams }: AdminPageProps) {
             <span>
               <span className="block font-semibold">Broadcast to customers</span>
               <span className="mt-1 block text-sm leading-5 text-[var(--muted)]">
-              Send a broadcast to accounts with the customer role. Customers can read it but cannot reply.
+                Send a broadcast to accounts with the customer role. Customers
+                can read it but cannot reply.
               </span>
             </span>
             <ArrowRight
@@ -106,7 +107,8 @@ export default async function AdminPage({ searchParams }: AdminPageProps) {
             <span>
               <span className="block font-semibold">Broadcast to users</span>
               <span className="mt-1 block text-sm leading-5 text-[var(--muted)]">
-              Send a broadcast only to accounts with the user role. Recipients can read it but cannot reply.
+                Send a broadcast only to accounts with the user role.
+                Recipients can read it but cannot reply.
               </span>
             </span>
             <ArrowRight
