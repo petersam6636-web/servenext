@@ -307,7 +307,7 @@ export default function AdminDirectMessageWorkspace({
         );
       }
 
-      const groupName = isCustomerChat ? "All customers" : "All platform users";
+      const groupName = isCustomerChat ? "All customers" : "All users";
       const loadedContacts: Contact[] = recipientIds.length
         ? [
             {

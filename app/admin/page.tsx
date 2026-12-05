@@ -85,9 +85,9 @@ export default async function AdminPage({ searchParams }: AdminPageProps) {
               <Users aria-hidden="true" size={20} />
             </span>
             <span>
-              <span className="block font-semibold">Message customers</span>
+              <span className="block font-semibold">Broadcast to customers</span>
               <span className="mt-1 block text-sm leading-5 text-[var(--muted)]">
-                Open private customer conversations.
+              Send a broadcast to accounts with the customer role. Customers can read it but cannot reply.
               </span>
             </span>
             <ArrowRight
@@ -104,9 +104,9 @@ export default async function AdminPage({ searchParams }: AdminPageProps) {
               <MessageCircle aria-hidden="true" size={20} />
             </span>
             <span>
-              <span className="block font-semibold">Message platform users</span>
+              <span className="block font-semibold">Broadcast to users</span>
               <span className="mt-1 block text-sm leading-5 text-[var(--muted)]">
-                Open private platform-user conversations.
+              Send a broadcast only to accounts with the user role. Recipients can read it but cannot reply.
               </span>
             </span>
             <ArrowRight
