@@ -1,6 +1,15 @@
 "use client";
 
-import { Bell, Check, Loader2, MessageCircle, Paperclip } from "lucide-react";
+import {
+  ArrowRight,
+  Bell,
+  Check,
+  FileText,
+  Loader2,
+  MessageCircle,
+  Paperclip,
+} from "lucide-react";
+import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { supabase } from "@/lib/supabase-client";
 
@@ -11,6 +20,8 @@ type MessageRow = {
   content: string | null;
   created_at: string;
   pdf_image: string | null;
+  attachmentUrl: string | null;
+  attachmentKind: "image" | "pdf" | "file" | null;
 };
 
 type ReadMessage = MessageRow & {
@@ -42,13 +53,31 @@ function formatMessageTime(value: string) {
   }).format(date);
 }
 
+function getAttachmentKind(path: string): "image" | "pdf" | "file" {
+  const fileName = path.split(/[?#]/, 1)[0].split("/").pop() ?? "";
+  const extension = fileName.split(".").pop()?.toLowerCase();
+
+  if (["jpg", "jpeg", "png", "webp", "gif", "avif"].includes(extension ?? "")) {
+    return "image";
+  }
+  if (extension === "pdf") return "pdf";
+  return "file";
+}
+
 export default function LiveMessageCenter({
   audience,
   userId,
+  display = "popover",
 }: {
   audience: Audience;
   userId: string;
+  display?: "popover" | "inbox";
 }) {
+  const isInbox = display === "inbox";
+  const inboxHref =
+    audience === "user"
+      ? `/user/inbox?id=${encodeURIComponent(userId)}`
+      : "/inbox";
   const [open, setOpen] = useState(false);
   const [loading, setLoading] = useState(true);
   const [unreadCount, setUnreadCount] = useState(0);
@@ -76,12 +105,12 @@ export default function LiveMessageCenter({
                   count: "exact",
                 })
                 .order("created_at", { ascending: false })
-                .limit(20)
+                .limit(isInbox ? 50 : 20)
             : supabase
                 .from("customer_messages")
                 .select("id,content,created_at,pdf_image", { count: "exact" })
                 .order("created_at", { ascending: false })
-                .limit(20);
+                .limit(isInbox ? 50 : 20);
 
         const readCountQuery =
           audience === "user"
@@ -139,11 +168,55 @@ export default function LiveMessageCenter({
             audience === "user" ? userId : recipientIds[0] ?? "",
           ])
         );
+        const attachmentBucket =
+          audience === "user" ? "user_images" : "customer_images";
+        const displayRows = await Promise.all(
+          rows.map(async (row) => {
+            const path = row.pdf_image;
+            if (!path) {
+              return {
+                ...row,
+                attachmentUrl: null,
+                attachmentKind: null,
+              };
+            }
+
+            const attachmentKind = getAttachmentKind(path);
+            if (path.startsWith("https://") || path.startsWith("http://")) {
+              return {
+                ...row,
+                attachmentUrl: path,
+                attachmentKind,
+              };
+            }
+
+            const { data, error } = await supabase.storage
+              .from(attachmentBucket)
+              .createSignedUrl(path, 60 * 60);
+            if (error) {
+              console.error("ServeNext broadcast attachment could not be opened.", {
+                path,
+                message: error.message,
+              });
+              return {
+                ...row,
+                attachmentUrl: null,
+                attachmentKind,
+              };
+            }
+
+            return {
+              ...row,
+              attachmentUrl: data?.signedUrl ?? null,
+              attachmentKind,
+            };
+          })
+        );
 
         if (!active || version !== refreshVersion) return;
 
         setMessages(
-          rows.map((row) => ({
+          displayRows.map((row) => ({
             ...row,
             isRead: readByMessageId.get(row.id) === true,
             recipientId: recipientIdByMessageId.get(row.id) ?? "",
@@ -271,7 +344,7 @@ export default function LiveMessageCenter({
         void supabase.removeChannel(channel);
       });
     };
-  }, [audience, userId]);
+  }, [audience, userId, isInbox]);
 
   useEffect(() => {
     if (!open) return;
@@ -357,6 +430,185 @@ export default function LiveMessageCenter({
     }
   }
 
+  if (isInbox) {
+    return (
+      <section
+        aria-labelledby="broadcast-inbox-title"
+        className="overflow-hidden rounded-3xl border border-[var(--border)] bg-[var(--surface)] shadow-sm"
+      >
+        <header className="flex flex-wrap items-center justify-between gap-3 border-b border-[var(--border)] px-5 py-4 sm:px-7">
+          <div>
+            <h1
+              className="text-xl font-bold tracking-tight text-[var(--foreground)]"
+              id="broadcast-inbox-title"
+            >
+              Broadcast inbox
+            </h1>
+            <p className="mt-1 text-sm text-[var(--muted)]">
+              Messages for your {audience} account
+            </p>
+          </div>
+          <span className="rounded-full bg-[var(--brand-soft)] px-3 py-1.5 text-xs font-semibold text-[var(--brand-deep)] dark:bg-[var(--brand-deep)] dark:text-[var(--brand-accent)]">
+            {unreadCount} unread
+          </span>
+        </header>
+
+        {errorMessage && (
+          <p
+            aria-live="polite"
+            className="border-b border-rose-200 bg-rose-50 px-5 py-3 text-sm text-rose-700 dark:border-rose-900 dark:bg-rose-950/30 dark:text-rose-200"
+            role="alert"
+          >
+            {errorMessage}
+          </p>
+        )}
+
+        <div className="max-h-[75vh] overflow-y-auto p-4 sm:p-6">
+          {loading ? (
+            <div className="flex items-center justify-center gap-2 py-12 text-sm text-[var(--muted)]">
+              <Loader2 aria-hidden="true" className="animate-spin" size={18} />
+              Loading broadcasts...
+            </div>
+          ) : messages.length === 0 ? (
+            <div className="py-12 text-center">
+              <MessageCircle
+                aria-hidden="true"
+                className="mx-auto text-[var(--muted)]"
+                size={28}
+              />
+              <p className="mt-3 font-semibold text-[var(--foreground)]">
+                No broadcasts yet
+              </p>
+              <p className="mt-1 text-sm text-[var(--muted)]">
+                Admin announcements for your role will appear here.
+              </p>
+            </div>
+          ) : (
+            <ul className="mx-auto grid max-w-3xl gap-4">
+              {messages.map((message) => (
+                <li key={message.id}>
+                  <article className="rounded-2xl border border-[var(--border)] bg-[var(--background)] p-4 sm:p-5">
+                    <header className="flex flex-wrap items-center justify-between gap-2">
+                      <p className="text-sm font-semibold text-[var(--foreground)]">
+                        ServeNext announcement
+                      </p>
+                      <div className="flex items-center gap-3">
+                        <time className="text-xs text-[var(--muted)]">
+                          {formatMessageTime(message.created_at)}
+                        </time>
+                        <span
+                          className={`rounded-full px-2.5 py-1 text-[11px] font-semibold ${
+                            message.isRead
+                              ? "bg-[var(--surface)] text-[var(--muted)]"
+                              : "bg-[var(--brand-soft)] text-[var(--brand-deep)] dark:bg-[var(--brand-deep)] dark:text-[var(--brand-accent)]"
+                          }`}
+                        >
+                          {message.isRead ? "Read" : "Unread"}
+                        </span>
+                      </div>
+                    </header>
+
+                    {message.content && (
+                      <p className="mt-3 whitespace-pre-wrap break-words text-sm leading-6 text-[var(--foreground)]">
+                        {message.content}
+                      </p>
+                    )}
+
+                    {message.attachmentUrl &&
+                      message.attachmentKind === "image" && (
+                        <a
+                          className="mt-4 block w-fit max-w-full overflow-hidden rounded-xl border border-[var(--border)] bg-[var(--surface)]"
+                          href={message.attachmentUrl}
+                          rel="noopener noreferrer"
+                          target="_blank"
+                        >
+                          <img
+                            alt="Broadcast image attachment"
+                            className="max-h-[28rem] max-w-full object-contain"
+                            loading="lazy"
+                            src={message.attachmentUrl}
+                          />
+                        </a>
+                      )}
+
+                    {message.attachmentUrl &&
+                      message.attachmentKind === "pdf" && (
+                        <div className="mt-4 overflow-hidden rounded-xl border border-[var(--border)] bg-[var(--surface)]">
+                          <iframe
+                            className="h-[65vh] max-h-[48rem] min-h-80 w-full"
+                            loading="lazy"
+                            src={message.attachmentUrl}
+                            title="Broadcast PDF attachment"
+                          />
+                          <div className="border-t border-[var(--border)] px-3 py-2">
+                            <a
+                              className="text-sm font-medium text-[var(--brand-primary)] hover:underline"
+                              href={message.attachmentUrl}
+                              rel="noopener noreferrer"
+                              target="_blank"
+                            >
+                              Open PDF in a new tab
+                            </a>
+                          </div>
+                        </div>
+                      )}
+
+                    {message.attachmentUrl &&
+                      message.attachmentKind === "file" && (
+                        <a
+                          className="mt-4 inline-flex items-center gap-2 rounded-xl border border-[var(--border)] bg-[var(--surface)] px-3 py-2 text-sm font-medium text-[var(--foreground)] hover:border-[var(--brand-primary)]"
+                          href={message.attachmentUrl}
+                          rel="noopener noreferrer"
+                          target="_blank"
+                        >
+                          <FileText aria-hidden="true" size={17} />
+                          Open attachment
+                        </a>
+                      )}
+
+                    {message.pdf_image && !message.attachmentUrl && (
+                      <p className="mt-3 text-sm text-[var(--muted)]">
+                        Attachment preview is unavailable.
+                      </p>
+                    )}
+
+                    <footer className="mt-4 flex justify-end border-t border-[var(--border)] pt-3">
+                      <button
+                        aria-label={
+                          !message.recipientId
+                            ? "Read tracking unavailable for this account"
+                            : message.isRead
+                              ? "Message already read"
+                              : "Mark message as read"
+                        }
+                        className="rounded-full px-3 py-1.5 text-xs font-semibold text-[var(--brand-primary)] transition hover:bg-[var(--brand-soft)] disabled:cursor-default disabled:text-[var(--muted)] disabled:hover:bg-transparent"
+                        disabled={
+                          message.isRead ||
+                          !message.recipientId ||
+                          savingMessageId === message.id
+                        }
+                        onClick={() => void markAsRead(message)}
+                        type="button"
+                      >
+                        {savingMessageId === message.id
+                          ? "Saving..."
+                          : message.isRead
+                            ? "Read"
+                            : message.recipientId
+                              ? "Mark as read"
+                              : "Read status unavailable"}
+                      </button>
+                    </footer>
+                  </article>
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
+      </section>
+    );
+  }
+
   return (
     <div className="relative">
       <button
@@ -377,7 +629,7 @@ export default function LiveMessageCenter({
       {open && (
         <section
           aria-label="Recent broadcast messages"
-          className="absolute right-0 top-[calc(100%+0.75rem)] z-50 w-[min(22rem,calc(100vw-2rem))] overflow-hidden rounded-2xl border border-[var(--border)] bg-[var(--surface)] shadow-xl"
+          className="fixed left-4 right-4 top-20 z-[60] w-auto overflow-hidden rounded-2xl border border-[var(--border)] bg-[var(--surface)] shadow-xl sm:left-auto sm:right-6 sm:w-[min(22rem,calc(100vw-3rem))]"
           ref={panelRef}
         >
           <header className="flex items-center justify-between border-b border-[var(--border)] px-4 py-3">
@@ -469,6 +721,21 @@ export default function LiveMessageCenter({
                             </span>
                           )}
                         </span>
+                        {message.attachmentUrl &&
+                          message.attachmentKind === "image" && (
+                            <img
+                              alt="Broadcast image attachment"
+                              className="mt-2 max-h-32 max-w-full rounded-lg object-contain"
+                              loading="lazy"
+                              src={message.attachmentUrl}
+                            />
+                          )}
+                        {message.attachmentKind === "pdf" && (
+                          <span className="mt-2 inline-flex items-center gap-1.5 text-[11px] font-medium text-[var(--brand-primary)]">
+                            <FileText aria-hidden="true" size={13} />
+                            PDF · Open inbox to view
+                          </span>
+                        )}
                         {!message.isRead && message.recipientId && (
                           <span className="mt-1 block text-[10px] font-medium text-[var(--brand-primary)]">
                             Tap to mark as read
@@ -486,6 +753,16 @@ export default function LiveMessageCenter({
               </ul>
             )}
           </div>
+          <footer className="border-t border-[var(--border)] px-4 py-3">
+            <Link
+              className="flex items-center justify-between text-sm font-semibold text-[var(--brand-primary)] hover:underline"
+              href={inboxHref}
+              onClick={() => setOpen(false)}
+            >
+              Open inbox
+              <ArrowRight aria-hidden="true" size={16} />
+            </Link>
+          </footer>
         </section>
       )}
     </div>

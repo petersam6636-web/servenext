@@ -1,8 +1,22 @@
-export default function InboxPage() {
-  return (
-    <section aria-labelledby="inbox-title" className="route-panel">
-      <h1 id="inbox-title">Inbox</h1>
-      <p>Your conversations will appear here.</p>
-    </section>
-  );
+import { redirect } from "next/navigation";
+import LiveMessageCenter from "@/app/LiveMessageCenter";
+import { createSupabaseServerClient } from "@/lib/supabase-server";
+
+export default async function InboxPage() {
+  const supabase = await createSupabaseServerClient();
+  const {
+    data: { user },
+    error,
+  } = await supabase.auth.getUser();
+
+  if (error) {
+    console.error("Unable to load the customer inbox session.", {
+      code: error.code,
+      message: error.message,
+    });
+    redirect("/register?error=session_check");
+  }
+  if (!user) redirect("/register");
+
+  return <LiveMessageCenter audience="customer" userId={user.id} display="inbox" />;
 }

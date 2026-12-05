@@ -113,11 +113,21 @@ export default function TopNavigation({
     userId && (role === "admin" || role === "user")
       ? getRoleDestinationWithUserId(role, userId)
       : null;
+  const showBroadcastPopup =
+    pathname !== "/inbox" && pathname !== "/user/inbox";
   const portalLinks =
     role === "admin"
       ? []
       : [
           { href: "/", label: "ServeNext home" },
+          ...(role === "user" && userId
+            ? [
+                {
+                  href: `/user/inbox?id=${encodeURIComponent(userId)}`,
+                  label: "Messages",
+                },
+              ]
+            : []),
           ...(currentRoleDestination
             ? [
                 {
@@ -174,7 +184,7 @@ export default function TopNavigation({
         </nav>
 
         <div className="relative flex items-center justify-self-end gap-2">
-          {profile && userId && role !== "admin" && (
+          {profile && userId && role !== "admin" && showBroadcastPopup && (
             <LiveMessageCenter
               audience={role === "user" ? "user" : "customer"}
               userId={userId}
