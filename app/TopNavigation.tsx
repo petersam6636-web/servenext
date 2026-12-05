@@ -113,17 +113,20 @@ export default function TopNavigation({
     userId && (role === "admin" || role === "user")
       ? getRoleDestinationWithUserId(role, userId)
       : null;
-  const portalLinks = [
-    { href: "/", label: "ServeNext home" },
-    ...(currentRoleDestination
-      ? [
-          {
-            href: currentRoleDestination,
-            label: role === "admin" ? "Admin portal" : "User portal",
-          },
-        ]
-      : []),
-  ];
+  const portalLinks =
+    role === "admin"
+      ? []
+      : [
+          { href: "/", label: "ServeNext home" },
+          ...(currentRoleDestination
+            ? [
+                {
+                  href: currentRoleDestination,
+                  label: role === "user" ? "User portal" : "Admin portal",
+                },
+              ]
+            : []),
+        ];
   const desktopLinks = showWorkspaceLinks
     ? navigation
     : portalLinks;
@@ -132,9 +135,13 @@ export default function TopNavigation({
     <header className="sticky top-0 z-30 border-b border-[var(--border)] bg-[var(--surface)] shadow-sm">
       <div className="relative mx-auto flex min-h-16 max-w-7xl items-center justify-between gap-3 px-4 sm:px-6 md:grid md:grid-cols-[1fr_auto_1fr] md:gap-3 lg:px-8">
         <Link
-          aria-label="ServeNext home"
+          aria-label={role === "admin" ? "ServeNext admin page" : "ServeNext home"}
           className="flex w-fit items-center gap-2.5 text-lg font-bold tracking-tight text-[var(--brand-deep)] dark:text-[var(--brand-accent)]"
-          href="/"
+          href={
+            role === "admin" && userId
+              ? `/admin?id=${encodeURIComponent(userId)}`
+              : "/"
+          }
         >
           <span className="grid size-9 place-items-center rounded-xl bg-[var(--brand-primary)]">
             <span aria-hidden="true" className="flex items-end gap-0.5">
@@ -263,7 +270,9 @@ export default function TopNavigation({
                     {label}
                   </Link>
                 ))}
-                <div className="my-1 border-t border-[var(--border)]" />
+                {portalLinks.length > 0 && (
+                  <div className="my-1 border-t border-[var(--border)]" />
+                )}
                 {portalLinks.map(({ href, label }) => (
                   <Link
                     aria-current={pathname === href ? "page" : undefined}

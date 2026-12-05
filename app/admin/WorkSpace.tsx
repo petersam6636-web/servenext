@@ -16,6 +16,7 @@ import {
   CheckCheck,
   FileText,
   Image as ImageIcon,
+  LayoutDashboard,
   Loader2,
   MessageCircle,
   Paperclip,
@@ -208,7 +209,7 @@ function ContactAvatar({
 
   return (
     <div
-      className={`${size} flex shrink-0 items-center justify-center overflow-hidden rounded-full border border-emerald-200/40 bg-gradient-to-br from-emerald-500 to-emerald-900 font-bold text-white shadow-sm`}
+      className={`${size} flex shrink-0 items-center justify-center overflow-hidden rounded-full border border-[#DDE5E0] bg-[#E6ECE8] font-bold text-[#42584B] shadow-sm dark:border-[#35423C] dark:bg-[#293630] dark:text-[#C7D3CC]`}
     >
       {contact.avatar && !imageError ? (
         <img
@@ -262,6 +263,15 @@ export default function AdminDirectMessageWorkspace({
 
   const fileInputRef = useRef<HTMLInputElement>(null);
   const messagesEndRef = useRef<HTMLDivElement>(null);
+  const draftInputRef = useRef<HTMLTextAreaElement>(null);
+
+  useEffect(() => {
+    const textarea = draftInputRef.current;
+    if (!textarea) return;
+
+    textarea.style.height = "auto";
+    textarea.style.height = `${Math.min(textarea.scrollHeight, 160)}px`;
+  }, [draft]);
 
 
   /* =======================================================
@@ -723,7 +733,7 @@ export default function AdminDirectMessageWorkspace({
   ======================================================= */
 
   return (
-    <main className="flex h-[100dvh] w-full min-w-0 overflow-hidden bg-[#F8FAFC] text-slate-900 dark:bg-[#071C17] dark:text-slate-100">
+    <main className="flex h-[100dvh] w-full min-w-0 overflow-hidden bg-[#F4F6F5] text-slate-900 dark:bg-[#111815] dark:text-slate-100">
 
       {/* ================================================
           LEFT CONTACT PANEL
@@ -732,12 +742,12 @@ export default function AdminDirectMessageWorkspace({
       <aside
         className={`${
           mobileChatOpen ? "hidden" : "flex"
-        } h-full w-full shrink-0 flex-col border-r border-emerald-100 bg-white dark:border-[#245447] dark:bg-[#102820] md:flex md:w-[340px] lg:w-[380px]`}
+        } h-full w-full shrink-0 flex-col border-r border-[#E1E7E3] bg-white dark:border-[#2B3732] dark:bg-[#171F1B] md:flex md:w-[340px] lg:w-[380px]`}
       >
 
         {/* Contact header */}
 
-        <div className="border-b border-slate-100 p-5 dark:border-[#245447]">
+        <div className="border-b border-[#E1E7E3] p-5 dark:border-[#2B3732]">
 
           <div className="flex items-center justify-between gap-3">
 
@@ -757,7 +767,7 @@ export default function AdminDirectMessageWorkspace({
               </p>
             </div>
 
-            <div className="flex size-11 shrink-0 items-center justify-center rounded-2xl bg-emerald-50 text-emerald-600 dark:bg-[#064E3B] dark:text-emerald-300">
+            <div className="flex size-11 shrink-0 items-center justify-center rounded-2xl bg-[#EAF0ED] text-[#35604D] dark:bg-[#25312C] dark:text-[#A7F3D0]">
               {isCustomerChat ? (
                 <Users size={21} />
               ) : (
@@ -775,8 +785,8 @@ export default function AdminDirectMessageWorkspace({
             href={`/admin/customerMessage?id=${encodeURIComponent(adminId)}`}
               className={`rounded-xl px-3 py-2.5 text-center text-xs font-semibold transition ${
                 isCustomerChat
-                  ? "bg-emerald-600 text-white shadow-sm"
-                  : "bg-slate-100 text-slate-600 hover:bg-emerald-50 dark:bg-[#071C17] dark:text-slate-300"
+                  ? "bg-[#26332D] text-white shadow-sm dark:bg-[#35423C]"
+                  : "bg-slate-100 text-slate-600 hover:bg-slate-200 dark:bg-[#202924] dark:text-slate-300 dark:hover:bg-[#2B3732]"
               }`}
             >
               Customers
@@ -786,8 +796,8 @@ export default function AdminDirectMessageWorkspace({
               href={`/admin/userMessages?id=${encodeURIComponent(adminId)}`}
               className={`rounded-xl px-3 py-2.5 text-center text-xs font-semibold transition ${
                 !isCustomerChat
-                  ? "bg-emerald-600 text-white shadow-sm"
-                  : "bg-slate-100 text-slate-600 hover:bg-emerald-50 dark:bg-[#071C17] dark:text-slate-300"
+                  ? "bg-[#26332D] text-white shadow-sm dark:bg-[#35423C]"
+                  : "bg-slate-100 text-slate-600 hover:bg-slate-200 dark:bg-[#202924] dark:text-slate-300 dark:hover:bg-[#2B3732]"
               }`}
             >
               Platform users
@@ -799,9 +809,9 @@ export default function AdminDirectMessageWorkspace({
 
 
         <div className="flex flex-1 items-start p-5">
-          <div className="w-full rounded-2xl border border-emerald-100 bg-emerald-50/70 p-4 dark:border-[#245447] dark:bg-[#071C17]">
+          <div className="w-full rounded-2xl border border-[#E1E7E3] bg-[#F7F9F8] p-4 dark:border-[#2B3732] dark:bg-[#1D2722]">
             <div className="flex items-center gap-3">
-              <span className="grid size-10 shrink-0 place-items-center rounded-full bg-emerald-100 text-emerald-700 dark:bg-[#064E3B] dark:text-emerald-300">
+              <span className="grid size-10 shrink-0 place-items-center rounded-full bg-[#E6EEEA] text-[#35604D] dark:bg-[#293630] dark:text-[#A7F3D0]">
                 {isCustomerChat ? <Users size={19} /> : <MessageCircle size={19} />}
               </span>
               <div className="min-w-0">
@@ -845,7 +855,7 @@ export default function AdminDirectMessageWorkspace({
       <section
         className={`${
           mobileChatOpen ? "flex" : "hidden"
-        } min-w-0 flex-1 flex-col bg-[#F0F5F1] dark:bg-[#071C17] md:flex`}
+        } min-w-0 flex-1 flex-col bg-[#F4F6F5] dark:bg-[#111815] md:flex`}
       >
 
         {selectedContact ? (
@@ -853,14 +863,14 @@ export default function AdminDirectMessageWorkspace({
 
             {/* Chat header */}
 
-            <header className="z-10 flex h-[76px] shrink-0 items-center justify-between gap-3 border-b border-slate-200 bg-white px-3 shadow-sm dark:border-[#245447] dark:bg-[#102820] sm:px-6">
+            <header className="z-10 flex h-[76px] shrink-0 items-center justify-between gap-3 border-b border-[#E1E7E3] bg-white px-3 shadow-sm dark:border-[#2B3732] dark:bg-[#171F1B] sm:px-6">
 
               <div className="flex min-w-0 items-center gap-3">
 
                 <button
                   type="button"
                   onClick={() => setMobileChatOpen(false)}
-                  className="flex size-9 shrink-0 items-center justify-center rounded-full text-slate-500 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-[#245447] md:hidden"
+                  className="flex size-9 shrink-0 items-center justify-center rounded-full text-slate-500 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-[#293630] md:hidden"
                   aria-label="Back to broadcast groups"
                 >
                   <ArrowLeft size={20} />
@@ -887,7 +897,16 @@ export default function AdminDirectMessageWorkspace({
 
               <div className="flex shrink-0 items-center gap-2">
 
-                <span className="hidden rounded-full border border-emerald-200 bg-emerald-50 px-3 py-1.5 text-[10px] font-semibold text-emerald-700 dark:border-emerald-500/20 dark:bg-[#064E3B] dark:text-emerald-300 sm:inline-flex">
+                <Link
+                  aria-label="Back to admin page"
+                  className="inline-flex h-9 items-center gap-2 rounded-full border border-[#DDE5E0] px-3 text-xs font-medium text-slate-600 transition hover:bg-[#F3F6F4] dark:border-[#35423C] dark:text-slate-300 dark:hover:bg-[#202924]"
+                  href={`/admin?id=${encodeURIComponent(adminId)}`}
+                >
+                  <LayoutDashboard aria-hidden="true" size={16} />
+                  <span className="hidden sm:inline">Admin page</span>
+                </Link>
+
+                <span className="hidden rounded-full border border-[#DDE5E0] bg-[#F3F6F4] px-3 py-1.5 text-[10px] font-semibold text-[#496455] dark:border-[#35423C] dark:bg-[#202924] dark:text-[#C1D0C8] sm:inline-flex">
                   Group broadcast
                 </span>
 
@@ -895,7 +914,7 @@ export default function AdminDirectMessageWorkspace({
                   type="button"
                   onClick={() => void loadContacts()}
                   aria-label="Refresh group recipients and messages"
-                  className="flex size-9 items-center justify-center rounded-full text-slate-500 transition hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-[#245447]"
+                  className="flex size-9 items-center justify-center rounded-full text-slate-500 transition hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-[#293630]"
                 >
                   <Loader2
                     size={17}
@@ -910,15 +929,15 @@ export default function AdminDirectMessageWorkspace({
 
             {/* Messages background */}
 
-            <div className="relative min-h-0 flex-1 overflow-y-auto bg-[radial-gradient(#d6e7da_0.7px,transparent_0.7px)] bg-[size:20px_20px] dark:bg-[radial-gradient(#245447_0.7px,transparent_0.7px)]">
+            <div className="relative min-h-0 flex-1 overflow-y-auto bg-[radial-gradient(#DCE3DF_0.7px,transparent_0.7px)] bg-[size:20px_20px] dark:bg-[radial-gradient(#293630_0.7px,transparent_0.7px)]">
 
               <div className="mx-auto flex min-h-full w-full max-w-5xl flex-col justify-end gap-3 px-3 py-6 sm:px-6">
 
                 {/* Chat introduction */}
 
-                <div className="mx-auto mb-3 max-w-sm rounded-2xl border border-emerald-100 bg-white/90 px-4 py-3 text-center shadow-sm dark:border-[#245447] dark:bg-[#102820]/95">
+                <div className="mx-auto mb-3 max-w-sm rounded-2xl border border-[#E1E7E3] bg-white/95 px-4 py-3 text-center shadow-sm dark:border-[#2B3732] dark:bg-[#1B2520]/95">
 
-                  <div className="mx-auto flex size-8 items-center justify-center rounded-full bg-emerald-100 text-emerald-700 dark:bg-[#064E3B] dark:text-emerald-300">
+                  <div className="mx-auto flex size-8 items-center justify-center rounded-full bg-[#E6EEEA] text-[#35604D] dark:bg-[#293630] dark:text-[#A7F3D0]">
                     <MessageCircle size={16} />
                   </div>
 
@@ -964,7 +983,7 @@ export default function AdminDirectMessageWorkspace({
                   messages.length === 0 && (
                     <div className="flex flex-1 flex-col items-center justify-center py-16 text-center">
 
-                      <div className="flex size-14 items-center justify-center rounded-full bg-white text-emerald-600 shadow-sm dark:bg-[#102820] dark:text-emerald-300">
+                      <div className="flex size-14 items-center justify-center rounded-full bg-white text-[#547463] shadow-sm dark:bg-[#1B2520] dark:text-[#B7C7BE]">
                         <MessageCircle size={24} />
                       </div>
 
@@ -996,8 +1015,8 @@ export default function AdminDirectMessageWorkspace({
                       <article
                         className={`max-w-[88%] rounded-2xl px-3.5 py-2.5 shadow-sm sm:max-w-[75%] ${
                           outgoing
-                            ? "rounded-br-sm bg-[#D9FDD3] text-slate-800 dark:bg-[#075E54] dark:text-white"
-                            : "rounded-bl-sm border border-slate-100 bg-white text-slate-800 dark:border-[#245447] dark:bg-[#173D32] dark:text-slate-100"
+                            ? "rounded-br-sm bg-[#E6ECE8] text-slate-800 dark:bg-[#293630] dark:text-slate-100"
+                            : "rounded-bl-sm border border-[#E1E7E3] bg-white text-slate-800 dark:border-[#2B3732] dark:bg-[#1B2520] dark:text-slate-100"
                         }`}
                       >
 
@@ -1112,14 +1131,14 @@ export default function AdminDirectMessageWorkspace({
 
             {/* Composer */}
 
-            <footer className="shrink-0 border-t border-slate-200 bg-white px-3 py-3 dark:border-[#245447] dark:bg-[#102820] sm:px-6 sm:py-4">
+            <footer className="shrink-0 bg-transparent px-4 py-4 sm:px-6 sm:py-5">
 
-              <div className="mx-auto max-w-5xl">
+              <div className="mx-auto max-w-4xl rounded-3xl border border-[#E1E7E3] bg-white p-3 shadow-sm transition focus-within:border-[#AEBBB3] focus-within:ring-2 focus-within:ring-[#8FA597]/20 dark:border-[#2B3732] dark:bg-[#1B2520] dark:focus-within:border-[#53645A] sm:p-4">
 
                 {/* Selected image or PDF */}
 
                 {attachment && (
-                  <div className="mb-3 flex items-center justify-between gap-3 rounded-xl border border-emerald-200 bg-emerald-50 px-3 py-2 dark:border-emerald-500/20 dark:bg-[#064E3B]/40">
+                  <div className="mb-3 flex items-center justify-between gap-3 rounded-2xl border border-[#E1E7E3] bg-[#F6F8F7] px-3 py-2 dark:border-[#2B3732] dark:bg-[#202924]">
 
                     <div className="flex min-w-0 items-center gap-2">
 
@@ -1159,7 +1178,7 @@ export default function AdminDirectMessageWorkspace({
                         }
                       }}
                       aria-label="Remove attachment"
-                      className="flex size-8 shrink-0 items-center justify-center rounded-full text-slate-500 hover:bg-white dark:hover:bg-[#102820]"
+                      className="flex size-8 shrink-0 items-center justify-center rounded-full text-slate-500 hover:bg-white dark:hover:bg-[#293630]"
                     >
                       <X size={17} />
                     </button>
@@ -1172,7 +1191,7 @@ export default function AdminDirectMessageWorkspace({
 
                 <form
                   onSubmit={(event) => void handleSend(event)}
-                  className="flex items-end gap-2 sm:gap-3"
+                  className="flex items-end gap-2"
                 >
 
                   {/* Image and PDF attachment picker */}
@@ -1192,7 +1211,7 @@ export default function AdminDirectMessageWorkspace({
                     onClick={() => fileInputRef.current?.click()}
                     disabled={sending}
                     aria-label="Attach image or PDF"
-                    className="flex size-11 shrink-0 items-center justify-center rounded-full text-slate-500 transition hover:bg-emerald-50 hover:text-emerald-600 disabled:opacity-50 dark:text-emerald-100/70 dark:hover:bg-[#064E3B] dark:hover:text-white sm:size-12"
+                    className="flex size-10 shrink-0 items-center justify-center rounded-full text-slate-500 transition hover:bg-[#F0F3F1] hover:text-slate-800 disabled:opacity-50 dark:text-slate-300 dark:hover:bg-[#293630] dark:hover:text-white sm:size-11"
                   >
                     <Paperclip size={21} />
                   </button>
@@ -1200,16 +1219,18 @@ export default function AdminDirectMessageWorkspace({
 
                   {/* Text input */}
 
-                  <div className="flex min-h-11 flex-1 items-center rounded-2xl border border-slate-200 bg-slate-50 px-4 py-2 transition focus-within:border-emerald-500 focus-within:ring-2 focus-within:ring-emerald-500/10 dark:border-[#245447] dark:bg-[#071C17]">
+                  <div className="flex min-h-11 flex-1 items-end rounded-2xl px-2 py-1">
 
                     <textarea
+                      aria-label="Broadcast message"
+                      ref={draftInputRef}
                       value={draft}
                       onChange={(event) => setDraft(event.target.value)}
                       onKeyDown={handleComposerKeyDown}
                       placeholder={`Broadcast to all ${isCustomerChat ? "customers" : "users"}...`}
                       rows={1}
                       maxLength={5000}
-                      className="max-h-32 min-h-6 w-full resize-y bg-transparent py-1 text-[13px] leading-6 outline-none placeholder:text-slate-400 dark:text-white"
+                      className="max-h-40 min-h-7 w-full resize-none overflow-y-auto bg-transparent py-1 text-[14px] leading-6 outline-none placeholder:text-slate-400 dark:text-slate-100"
                     />
 
                   </div>
@@ -1224,7 +1245,7 @@ export default function AdminDirectMessageWorkspace({
                       (!draft.trim() && !attachment)
                     }
                     aria-label="Send message"
-                    className="flex size-11 shrink-0 items-center justify-center rounded-full bg-emerald-600 text-white shadow-md shadow-emerald-600/20 transition hover:bg-emerald-700 disabled:cursor-not-allowed disabled:opacity-40 sm:size-12"
+                    className="flex size-10 shrink-0 items-center justify-center rounded-full bg-[#176B4D] text-white transition hover:bg-[#125B41] disabled:cursor-not-allowed disabled:opacity-40 dark:bg-[#25815F] dark:hover:bg-[#2C926C] sm:size-11"
                   >
                     {sending ? (
                       <Loader2 size={19} className="animate-spin" />
@@ -1236,22 +1257,10 @@ export default function AdminDirectMessageWorkspace({
                 </form>
 
 
-                <div className="mt-2 flex items-center justify-between gap-3">
-
-                  <p className="text-[10px] text-slate-400 dark:text-emerald-100/50">
-                    Enter to send · Shift + Enter for a new line
-                  </p>
-
-                  <p className="text-[10px] text-slate-400 dark:text-emerald-100/50">
-                    Images or PDFs up to 12 MB
-                  </p>
-
-                </div>
-
                 {successMessage && (
                   <p
                     role="status"
-                    className="mt-2 text-center text-xs font-medium text-emerald-600 dark:text-emerald-300"
+                    className="mt-3 text-center text-xs font-medium text-emerald-700 dark:text-emerald-300"
                   >
                     {successMessage}
                   </p>
@@ -1268,7 +1277,7 @@ export default function AdminDirectMessageWorkspace({
 
           <div className="hidden h-full flex-1 flex-col items-center justify-center px-6 text-center md:flex">
 
-            <div className="flex size-20 items-center justify-center rounded-full bg-emerald-50 text-emerald-600 shadow-sm dark:bg-[#102820] dark:text-emerald-300">
+            <div className="flex size-20 items-center justify-center rounded-full bg-[#E6ECE8] text-[#547463] shadow-sm dark:bg-[#1B2520] dark:text-[#B7C7BE]">
               <MessageCircle size={34} />
             </div>
 
@@ -1282,7 +1291,7 @@ export default function AdminDirectMessageWorkspace({
                 : contactsError || "Opening the broadcast group..."}
             </p>
 
-            <div className="mt-6 flex items-center gap-2 rounded-full border border-emerald-100 bg-white px-4 py-2 text-xs font-medium text-emerald-700 dark:border-[#245447] dark:bg-[#102820] dark:text-emerald-300">
+            <div className="mt-6 flex items-center gap-2 rounded-full border border-[#E1E7E3] bg-white px-4 py-2 text-xs font-medium text-[#496455] dark:border-[#2B3732] dark:bg-[#1B2520] dark:text-[#C1D0C8]">
               <CheckCheck size={15} />
               Role-based broadcast · recipients cannot reply
             </div>

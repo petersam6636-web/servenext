@@ -1,6 +1,6 @@
 import { redirect } from "next/navigation";
 import Link from "next/link";
-import { ArrowRight, MessageCircle, Shield, Users } from "lucide-react";
+import { ArrowRight, MessageCircle, Users } from "lucide-react";
 import { createSupabaseServerClient } from "@/lib/supabase-server";
 import { getRoleDestinationWithUserId } from "@/lib/role-routing";
 import TopNavigation from "../TopNavigation";
@@ -71,8 +71,7 @@ export default async function AdminPage({ searchParams }: AdminPageProps) {
             Admin workspace
           </h1>
           <p className="mt-3 max-w-xl text-sm leading-6 text-[var(--muted)] sm:text-base">
-            Manage the ServeNext admin workspace. The public home page remains
-            available from the navigation.
+            Send read-only broadcasts to customer and platform-user groups.
           </p>
         </section>
 
@@ -109,44 +108,6 @@ export default async function AdminPage({ searchParams }: AdminPageProps) {
               <span className="mt-1 block text-sm leading-5 text-[var(--muted)]">
                 Send a broadcast only to accounts with the user role.
                 Recipients can read it but cannot reply.
-              </span>
-            </span>
-            <ArrowRight
-              aria-hidden="true"
-              className="ml-auto mt-1 shrink-0 text-[var(--muted)] transition group-hover:translate-x-1 group-hover:text-[var(--brand-primary)]"
-              size={18}
-            />
-          </Link>
-          <Link
-            className="group flex items-start gap-4 rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-5 transition hover:border-[var(--brand-primary)] hover:shadow-md"
-            href="/"
-          >
-            <span className="grid size-11 shrink-0 place-items-center rounded-xl bg-[var(--brand-soft)] text-[var(--brand-deep)] dark:bg-[var(--brand-deep)] dark:text-[var(--brand-accent)]">
-              <ArrowRight aria-hidden="true" size={20} />
-            </span>
-            <span>
-              <span className="block font-semibold">ServeNext home</span>
-              <span className="mt-1 block text-sm leading-5 text-[var(--muted)]">
-                View the public ServeNext landing page.
-              </span>
-            </span>
-            <ArrowRight
-              aria-hidden="true"
-              className="ml-auto mt-1 shrink-0 text-[var(--muted)] transition group-hover:translate-x-1 group-hover:text-[var(--brand-primary)]"
-              size={18}
-            />
-          </Link>
-          <Link
-            className="group flex items-start gap-4 rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-5 transition hover:border-[var(--brand-primary)] hover:shadow-md"
-            href={`/admin?id=${encodeURIComponent(user.id)}`}
-          >
-            <span className="grid size-11 shrink-0 place-items-center rounded-xl bg-[var(--brand-soft)] text-[var(--brand-deep)] dark:bg-[var(--brand-deep)] dark:text-[var(--brand-accent)]">
-              <Shield aria-hidden="true" size={20} />
-            </span>
-            <span>
-              <span className="block font-semibold">Admin portal</span>
-              <span className="mt-1 block text-sm leading-5 text-[var(--muted)]">
-                Open the administrator view.
               </span>
             </span>
             <ArrowRight
