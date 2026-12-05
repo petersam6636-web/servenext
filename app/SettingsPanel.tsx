@@ -1,6 +1,6 @@
 "use client";
 
-import { LogOut, Save, UserRoundPlus } from "lucide-react";
+import { LogOut, Save } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import type { FormEvent } from "react";
@@ -14,9 +14,6 @@ export default function SettingsPanel() {
   const [profileImage, setProfileImage] = useState(profile.profileImage ?? "");
   const [profilePending, setProfilePending] = useState(false);
   const [signOutPending, setSignOutPending] = useState(false);
-  const [becomeUserPending, setBecomeUserPending] = useState(false);
-  const [showBecomeUserConfirmation, setShowBecomeUserConfirmation] =
-    useState(false);
   const [settingsMessage, setSettingsMessage] = useState("");
   const [settingsError, setSettingsError] = useState("");
 
@@ -98,60 +95,6 @@ export default function SettingsPanel() {
     }
   }
 
-  async function becomeUser() {
-    setBecomeUserPending(true);
-    setSettingsError("");
-    setSettingsMessage("");
-
-    try {
-      const {
-        data: { user },
-        error: userError,
-      } = await supabase.auth.getUser();
-      if (userError) throw userError;
-      if (!user) throw new Error("Your session has expired. Please sign in again.");
-
-      const { error: updateError } = await supabase
-        .from("roles")
-        .update({ role: "user" })
-        .eq("user_id", user.id)
-        .eq("role", "customer");
-      if (updateError) throw updateError;
-
-      const { data: roleRecord, error: verifyError } = await supabase
-        .from("roles")
-        .select("role")
-        .eq("user_id", user.id)
-        .maybeSingle();
-      if (verifyError) throw verifyError;
-      if (roleRecord?.role?.trim().toLowerCase() !== "user") {
-        console.error(
-          "ServeNext roles table did not apply the customer-to-user update."
-        );
-        setSettingsError(
-          "The role was not changed. The database may be blocking this update."
-        );
-        return;
-      }
-
-      setShowBecomeUserConfirmation(false);
-      router.replace("/registerproject");
-    } catch (error) {
-      console.error("ServeNext customer-to-user role change failed.", error);
-      const errorCode =
-        typeof error === "object" && error !== null && "code" in error
-          ? error.code
-          : null;
-      setSettingsError(
-        errorCode === "42501"
-          ? "Your database permissions do not allow this role change. Please contact support."
-          : "We could not update your account role. Please try again."
-      );
-    } finally {
-      setBecomeUserPending(false);
-    }
-  }
-
   return (
     <section aria-labelledby="settings-title" className="settings-panel">
       <div className="settings-heading">
@@ -192,23 +135,6 @@ export default function SettingsPanel() {
       </form>
       <div className="settings-signout">
         <div>
-          <h2>Register a project</h2>
-          <p>Become a ServeNext user to register and manage a project.</p>
-        </div>
-        <button
-          className="settings-save-button"
-          onClick={() => {
-            setSettingsError("");
-            setShowBecomeUserConfirmation(true);
-          }}
-          type="button"
-        >
-          <UserRoundPlus aria-hidden="true" size={16} />
-          Become a user
-        </button>
-      </div>
-      <div className="settings-signout">
-        <div>
           <h2>Sign out</h2>
           <p>Sign out of your ServeNext account on this device.</p>
         </div>
@@ -222,7 +148,7 @@ export default function SettingsPanel() {
           {signOutPending ? "Signing out..." : "Sign out"}
         </button>
       </div>
-      {settingsError && !showBecomeUserConfirmation && (
+      {settingsError && (
         <p
           aria-live="polite"
           className="settings-feedback settings-error"
@@ -239,62 +165,6 @@ export default function SettingsPanel() {
         >
           {settingsMessage}
         </p>
-      )}
-      {showBecomeUserConfirmation && (
-        <div
-          className="settings-confirmation-backdrop"
-          onMouseDown={(event) => {
-            if (
-              event.target === event.currentTarget &&
-              !becomeUserPending
-            ) {
-              setShowBecomeUserConfirmation(false);
-            }
-          }}
-        >
-          <section
-            aria-describedby="become-user-description"
-            aria-labelledby="become-user-title"
-            aria-modal="true"
-            className="settings-confirmation-dialog"
-            onKeyDown={(event) => {
-              if (event.key === "Escape" && !becomeUserPending) {
-                setShowBecomeUserConfirmation(false);
-              }
-            }}
-            role="dialog"
-          >
-            <h2 id="become-user-title">Become a ServeNext user?</h2>
-            <p id="become-user-description">
-              Your account will switch from customer to user so you can
-              register a project.
-            </p>
-            {settingsError && (
-              <p aria-live="polite" className="settings-error" role="alert">
-                {settingsError}
-              </p>
-            )}
-            <div className="settings-confirmation-actions">
-              <button
-                autoFocus
-                className="settings-confirmation-cancel"
-                disabled={becomeUserPending}
-                onClick={() => setShowBecomeUserConfirmation(false)}
-                type="button"
-              >
-                Cancel
-              </button>
-              <button
-                className="settings-confirmation-submit"
-                disabled={becomeUserPending}
-                onClick={becomeUser}
-                type="button"
-              >
-                {becomeUserPending ? "Updating account..." : "Yes, continue"}
-              </button>
-            </div>
-          </section>
-        </div>
       )}
     </section>
   );

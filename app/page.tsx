@@ -2,7 +2,6 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { ArrowRight, Inbox, Settings, UserRound } from "lucide-react";
 import { createSupabaseServerClient } from "@/lib/supabase-server";
-import { getRoleDestinationWithUserId } from "@/lib/role-routing";
 import TopNavigation from "./TopNavigation";
 import type { WorkspaceProfile } from "./WorkspaceProfileContext";
 
@@ -50,27 +49,6 @@ export default async function Page() {
   }
 
   if (user) {
-    const { data: roleRecord, error: roleError } = await supabase
-      .from("roles")
-      .select("role")
-      .eq("user_id", user.id)
-      .maybeSingle();
-
-    if (roleError) {
-      console.error("Unable to load the ServeNext account role.", {
-        code: roleError.code,
-        message: roleError.message,
-      });
-      redirect("/register?error=role_check");
-    }
-
-    const role = roleRecord?.role?.trim().toLowerCase();
-    if (!role) redirect("/register?error=role_check");
-
-    const destination = getRoleDestinationWithUserId(role, user.id);
-    if (!destination) redirect("/register?error=role_check");
-    if (role !== "customer") redirect(destination);
-
     const { data: profile, error: profileError } = await supabase
       .from("profiles")
       .select("full_name,email,profile_image")

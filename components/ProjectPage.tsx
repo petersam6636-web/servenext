@@ -63,7 +63,7 @@ type LocationStatus =
 // ============================================
 
 const inputClass =
-  "w-full rounded-xl border border-[var(--border)] bg-[var(--background)] px-4 py-3 text-sm text-[var(--foreground)] outline-none transition-all placeholder:text-[var(--muted)] focus:border-[var(--brand-primary)] focus:bg-[var(--surface)] focus:ring-4 focus:ring-[var(--focus-ring)]";
+  "w-full rounded-xl border border-gray-200 bg-gray-50/80 px-4 py-3 text-sm text-gray-900 outline-none transition-all placeholder:text-gray-400 focus:border-emerald-500 focus:bg-white focus:ring-4 focus:ring-emerald-500/10 dark:border-white/10 dark:bg-white/[0.04] dark:text-white dark:placeholder:text-gray-500 dark:focus:bg-white/[0.06]";
 
 interface FieldProps {
   label: string;
@@ -86,7 +86,7 @@ function Field({
 }: FieldProps) {
   return (
     <div className="space-y-2">
-      <label className="block text-sm font-medium text-[var(--foreground)]">
+      <label className="block text-sm font-medium text-gray-700 dark:text-gray-300">
         {label}
         {required && (
           <span className="ml-1 text-emerald-600">*</span>
@@ -274,6 +274,12 @@ export default function ProjectPage({
             );
             break;
 
+          case error.TIMEOUT:
+            setLocationMessage(
+              "Location detection timed out. Please try again."
+            );
+            break;
+
           default:
             setLocationMessage(
               "Something went wrong while detecting your location."
@@ -283,6 +289,7 @@ export default function ProjectPage({
 
       {
         enableHighAccuracy: false,
+        timeout: 15000,
         maximumAge: 600000,
       }
     );
@@ -412,7 +419,7 @@ export default function ProjectPage({
   // ==========================================
 
   return (
-    <main className="min-h-screen bg-[var(--background)] px-4 py-10 text-[var(--foreground)] sm:px-6 lg:py-16">
+    <main className="min-h-screen bg-[#f6f9f7] px-4 py-10 dark:bg-[#07130f] sm:px-6 lg:py-16">
 
       <div className="mx-auto max-w-4xl">
 
@@ -420,20 +427,20 @@ export default function ProjectPage({
 
         <div className="mb-8 text-center">
 
-          <div className="mx-auto mb-5 flex h-14 w-14 items-center justify-center rounded-2xl bg-[var(--brand-primary)] text-white shadow-lg shadow-emerald-600/20">
+          <div className="mx-auto mb-5 flex h-14 w-14 items-center justify-center rounded-2xl bg-emerald-600 text-white shadow-lg shadow-emerald-600/20">
             <Building2 size={27} />
           </div>
 
-          <div className="mb-3 inline-flex items-center gap-2 rounded-full border border-[var(--brand-soft)] bg-[var(--brand-soft)] px-3 py-1.5 text-xs font-semibold tracking-wide text-[var(--brand-deep)] dark:border-[var(--brand-deep)] dark:bg-[var(--brand-deep)] dark:text-[var(--brand-accent)]">
+          <div className="mb-3 inline-flex items-center gap-2 rounded-full border border-emerald-200 bg-emerald-50 px-3 py-1.5 text-xs font-semibold tracking-wide text-emerald-700 dark:border-emerald-500/20 dark:bg-emerald-500/10 dark:text-emerald-400">
             <Sparkles size={13} />
             PROJECT SETUP
           </div>
 
-          <h1 className="text-3xl font-bold tracking-tight text-[var(--foreground)] sm:text-4xl">
+          <h1 className="text-3xl font-bold tracking-tight text-gray-950 dark:text-white sm:text-4xl">
             Let's set up your project
           </h1>
 
-          <p className="mx-auto mt-3 max-w-xl text-sm leading-6 text-[var(--muted)] sm:text-base">
+          <p className="mx-auto mt-3 max-w-xl text-sm leading-6 text-gray-500 dark:text-gray-400 sm:text-base">
             Tell us about your business and where it
             operates. We'll take care of the rest.
           </p>
@@ -442,7 +449,7 @@ export default function ProjectPage({
 
         {/* MAIN FORM CARD */}
 
-        <div className="overflow-hidden rounded-3xl border border-[var(--border)] bg-[var(--surface)] shadow-xl shadow-gray-900/[0.03] dark:shadow-black/20">
+        <div className="overflow-hidden rounded-3xl border border-gray-200/80 bg-white shadow-xl shadow-gray-900/[0.03] dark:border-white/[0.08] dark:bg-[#0c1c16] dark:shadow-black/20">
 
           <form onSubmit={handleSubmit}>
 
@@ -459,11 +466,11 @@ export default function ProjectPage({
                   </div>
 
                   <div>
-                    <h2 className="font-semibold text-[var(--foreground)]">
+                    <h2 className="font-semibold text-gray-900 dark:text-white">
                       Project information
                     </h2>
 
-                    <p className="mt-1 text-sm text-[var(--muted)]">
+                    <p className="mt-1 text-sm text-gray-500 dark:text-gray-400">
                       Give your project a name and
                       introduce what it does.
                     </p>
@@ -483,7 +490,7 @@ export default function ProjectPage({
 
                 <div className="space-y-2">
 
-                  <label className="block text-sm font-medium text-[var(--foreground)]">
+                  <label className="block text-sm font-medium text-gray-700 dark:text-gray-300">
                     Project description
                   </label>
 
@@ -500,7 +507,7 @@ export default function ProjectPage({
                     className={`${inputClass} resize-none`}
                   />
 
-                  <p className="text-xs text-[var(--muted)]">
+                  <p className="text-xs text-gray-400">
                     A short description helps customers
                     understand your business.
                   </p>
@@ -509,7 +516,7 @@ export default function ProjectPage({
 
               </section>
 
-              <div className="h-px bg-[var(--border)]" />
+              <div className="h-px bg-gray-100 dark:bg-white/[0.07]" />
 
               {/* LOCATION SECTION */}
 
@@ -522,11 +529,11 @@ export default function ProjectPage({
                   </div>
 
                   <div>
-                    <h2 className="font-semibold text-[var(--foreground)]">
+                    <h2 className="font-semibold text-gray-900 dark:text-white">
                       Business location
                     </h2>
 
-                    <p className="mt-1 text-sm leading-6 text-[var(--muted)]">
+                    <p className="mt-1 text-sm leading-6 text-gray-500 dark:text-gray-400">
                       Where is your business located?
                       We can automatically fill in your
                       address.
@@ -537,7 +544,7 @@ export default function ProjectPage({
 
                 {/* LOCATION DETECTION CARD */}
 
-                <div className="rounded-2xl border border-[var(--brand-soft)] bg-[var(--brand-soft)] p-4 dark:border-[var(--brand-deep)] dark:bg-[var(--brand-deep)] sm:p-5">
+                <div className="rounded-2xl border border-emerald-200/80 bg-emerald-50/70 p-4 dark:border-emerald-500/20 dark:bg-emerald-500/[0.07] sm:p-5">
 
                   <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
 
@@ -548,11 +555,11 @@ export default function ProjectPage({
                       </div>
 
                       <div>
-                        <h3 className="text-sm font-semibold text-[var(--foreground)]">
+                        <h3 className="text-sm font-semibold text-gray-900 dark:text-white">
                           Automatically detect location
                         </h3>
 
-                        <p className="mt-1 max-w-md text-xs leading-5 text-[var(--muted)]">
+                        <p className="mt-1 max-w-md text-xs leading-5 text-gray-600 dark:text-gray-400">
                           Allow your browser to access
                           your location. We'll use it to
                           fill in your country, region,
@@ -566,7 +573,7 @@ export default function ProjectPage({
                       type="button"
                       onClick={detectLocation}
                       disabled={locationStatus === "loading"}
-                      className="inline-flex shrink-0 items-center justify-center gap-2 rounded-xl bg-[var(--brand-primary)] px-4 py-3 text-sm font-semibold text-white transition-all hover:bg-[var(--brand-bright)] disabled:cursor-not-allowed disabled:opacity-60"
+                      className="inline-flex shrink-0 items-center justify-center gap-2 rounded-xl bg-emerald-700 px-4 py-3 text-sm font-semibold text-white transition-all hover:bg-emerald-800 disabled:cursor-not-allowed disabled:opacity-60 dark:bg-emerald-600 dark:hover:bg-emerald-500"
                     >
                       {locationStatus === "loading" ? (
                         <>
@@ -595,7 +602,7 @@ export default function ProjectPage({
                           ? "text-red-600 dark:text-red-400"
                           : locationStatus === "success"
                           ? "text-emerald-700 dark:text-emerald-400"
-                          : "text-[var(--muted)]"
+                          : "text-gray-600 dark:text-gray-400"
                       }`}
                     >
                       {locationStatus === "loading" ? (
@@ -668,14 +675,14 @@ export default function ProjectPage({
 
                 </div>
 
-                <div className="flex items-start gap-2 rounded-xl bg-[var(--background)] p-3">
+                <div className="flex items-start gap-2 rounded-xl bg-gray-50 p-3 dark:bg-white/[0.035]">
 
                   <Globe2
                     size={16}
-                    className="mt-0.5 shrink-0 text-[var(--muted)]"
+                    className="mt-0.5 shrink-0 text-gray-400"
                   />
 
-                  <p className="text-xs leading-5 text-[var(--muted)]">
+                  <p className="text-xs leading-5 text-gray-500 dark:text-gray-400">
                     Missing location details? No problem.
                     You can enter your country, region,
                     city or suburb manually. All location
@@ -686,7 +693,7 @@ export default function ProjectPage({
 
               </section>
 
-              <div className="h-px bg-[var(--border)]" />
+              <div className="h-px bg-gray-100 dark:bg-white/[0.07]" />
 
               {/* CONTACT DETAILS */}
 
@@ -699,11 +706,11 @@ export default function ProjectPage({
                   </div>
 
                   <div>
-                    <h2 className="font-semibold text-[var(--foreground)]">
+                    <h2 className="font-semibold text-gray-900 dark:text-white">
                       Contact information
                     </h2>
 
-                    <p className="mt-1 text-sm text-[var(--muted)]">
+                    <p className="mt-1 text-sm text-gray-500 dark:text-gray-400">
                       How can customers reach your business?
                     </p>
                   </div>
@@ -713,7 +720,7 @@ export default function ProjectPage({
                 <div className="grid grid-cols-1 gap-5 sm:grid-cols-2">
 
                   <div className="relative">
-                    <div className="pointer-events-none absolute left-4 top-[42px] text-[var(--muted)]">
+                    <div className="pointer-events-none absolute left-4 top-[42px] text-gray-400">
                       <Phone size={16} />
                     </div>
 
@@ -731,7 +738,7 @@ export default function ProjectPage({
                   </div>
 
                   <div className="relative">
-                    <div className="pointer-events-none absolute left-4 top-[42px] text-[var(--muted)]">
+                    <div className="pointer-events-none absolute left-4 top-[42px] text-gray-400">
                       <Mail size={16} />
                     </div>
 
@@ -756,7 +763,7 @@ export default function ProjectPage({
 
             {/* FORM FOOTER */}
 
-            <div className="border-t border-[var(--border)] bg-[var(--background)] p-5 sm:px-8 sm:py-6">
+            <div className="border-t border-gray-100 bg-gray-50/70 p-5 dark:border-white/[0.07] dark:bg-black/10 sm:px-8 sm:py-6">
 
               {/* ERRORS */}
 
@@ -787,7 +794,7 @@ export default function ProjectPage({
 
               <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
 
-                <div className="flex items-center gap-2 text-xs text-[var(--muted)]">
+                <div className="flex items-center gap-2 text-xs text-gray-500 dark:text-gray-400">
                   <CheckCircle2
                     size={15}
                     className="text-emerald-600"
@@ -832,7 +839,7 @@ export default function ProjectPage({
 
         {/* BOTTOM NOTE */}
 
-        <p className="mt-6 text-center text-xs text-[var(--muted)]">
+        <p className="mt-6 text-center text-xs text-gray-400">
           Powered by ServeNext · Built for better
           business experiences.
         </p>

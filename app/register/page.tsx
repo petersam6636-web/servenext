@@ -4,7 +4,6 @@ import { useEffect, useState } from "react";
 import type { FormEvent } from "react";
 import Link from "next/link";
 import { supabase } from "@/lib/supabase-client";
-import { getRoleDestinationWithUserId } from "@/lib/role-routing";
 import LoadingBars from "../LoadingBars";
 
 type AuthMode = "sign-in" | "sign-up";
@@ -45,22 +44,6 @@ export default function RegisterPage() {
     return callbackUrl.toString();
   }
 
-  async function getSignedInDestination(userId: string) {
-    const { data, error } = await supabase
-      .from("roles")
-      .select("role")
-      .eq("user_id", userId)
-      .maybeSingle();
-    if (error) throw error;
-
-    const destination = getRoleDestinationWithUserId(data?.role, userId);
-    if (!destination) {
-      throw new Error("We could not verify your account role. Please try again.");
-    }
-
-    return destination;
-  }
-
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setPending(true);
@@ -68,7 +51,6 @@ export default function RegisterPage() {
     setStatusMessage("");
 
     try {
-      let userId: string;
       if (mode === "sign-up") {
         const { data, error } = await supabase.auth.signUp({
           email,
@@ -84,17 +66,15 @@ export default function RegisterPage() {
           );
           return;
         }
-        userId = data.user.id;
       } else {
-        const { data, error } = await supabase.auth.signInWithPassword({
+        const { error } = await supabase.auth.signInWithPassword({
           email,
           password,
         });
         if (error) throw error;
-        userId = data.user.id;
       }
 
-      window.location.assign(await getSignedInDestination(userId));
+      window.location.assign("/");
     } catch (error) {
       setErrorMessage(
         error instanceof Error

@@ -836,79 +836,6 @@ input:focus-visible {
   background: color-mix(in srgb, var(--danger) 8%, var(--surface));
 }
 
-.settings-confirmation-backdrop {
-  position: fixed;
-  z-index: 100;
-  inset: 0;
-  display: grid;
-  place-items: center;
-  padding: 20px;
-  background: rgb(7 28 23 / 62%);
-  animation: settings-confirmation-fade-in 300ms ease-out both;
-}
-
-.settings-confirmation-dialog {
-  width: min(100%, 430px);
-  padding: 24px;
-  border: 1px solid var(--border);
-  border-radius: 18px;
-  background: var(--surface);
-  color: var(--foreground);
-  box-shadow: 0 24px 70px rgb(0 0 0 / 28%);
-  animation: settings-confirmation-scale-in 300ms cubic-bezier(0.16, 1, 0.3, 1)
-    both;
-}
-
-.settings-confirmation-dialog h2 {
-  margin: 0;
-  font-size: 19px;
-  font-weight: 700;
-}
-
-.settings-confirmation-dialog > p:not(.settings-error) {
-  margin: 10px 0 0;
-  color: var(--muted);
-  font-size: 14px;
-  line-height: 1.55;
-}
-
-.settings-confirmation-dialog .settings-error {
-  margin-top: 12px;
-}
-
-.settings-confirmation-actions {
-  display: flex;
-  justify-content: flex-end;
-  gap: 10px;
-  margin-top: 24px;
-}
-
-.settings-confirmation-actions button {
-  min-height: 40px;
-  padding: 0 14px;
-  border-radius: 9px;
-  cursor: pointer;
-  font-size: 13px;
-  font-weight: 650;
-}
-
-.settings-confirmation-cancel {
-  border: 1px solid var(--border);
-  background: var(--surface);
-  color: var(--foreground);
-}
-
-.settings-confirmation-submit {
-  border: 1px solid var(--brand-primary);
-  background: var(--brand-primary);
-  color: #fff;
-}
-
-.settings-confirmation-actions button:disabled {
-  cursor: wait;
-  opacity: 0.65;
-}
-
 .settings-save-button:disabled,
 .settings-signout-button:disabled {
   cursor: wait;
@@ -1376,28 +1303,6 @@ input:focus-visible {
 
   to {
     opacity: 1;
-  }
-}
-
-@keyframes settings-confirmation-fade-in {
-  from {
-    opacity: 0;
-  }
-
-  to {
-    opacity: 1;
-  }
-}
-
-@keyframes settings-confirmation-scale-in {
-  from {
-    opacity: 0;
-    transform: scale(0.5);
-  }
-
-  to {
-    opacity: 1;
-    transform: scale(1);
   }
 }
 
