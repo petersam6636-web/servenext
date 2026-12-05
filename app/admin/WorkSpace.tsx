@@ -27,6 +27,7 @@ import {
 import Link from "next/link";
 
 import { supabase } from "@/lib/supabase-client";
+import type { CustomerMessageInsert, UserMessageInsert } from "@/types";
 
 
 /* =========================================================
@@ -42,7 +43,6 @@ interface Contact {
   name: string;
   email: string;
   avatar: string | null;
-  role: string;
   recipientIds: string[];
 }
 
@@ -87,12 +87,6 @@ function readString(
   }
 
   return "";
-}
-
-function formatRole(role: string): string {
-  return role
-    .replaceAll("_", " ")
-    .replace(/\b\w/g, (letter) => letter.toUpperCase());
 }
 
 function formatTime(value: string): string {
@@ -177,16 +171,21 @@ async function getBroadcastRecipientIds(audience: Audience): Promise<string[]> {
   const { data: customers, error: customersError } = await supabase
     .from("customers")
     .select("id,user_id")
-    .in("user_id", roleUserIds);
+    .in("user_id", roleUserIds)
+    .order("id", { ascending: true });
   if (customersError) throw customersError;
 
-  return [
-    ...new Set(
-      (customers ?? [])
-        .map((row) => row.id)
-        .filter((id): id is string => typeof id === "string" && id.length > 0)
-    ),
-  ];
+  const recipientByUserId = new Map<string, string>();
+  for (const customer of customers ?? []) {
+    if (
+      typeof customer.user_id === "string" &&
+      typeof customer.id === "string" &&
+      !recipientByUserId.has(customer.user_id)
+    ) {
+      recipientByUserId.set(customer.user_id, customer.id);
+    }
+  }
+  return [...recipientByUserId.values()];
 }
 
 
@@ -219,9 +218,11 @@ function ContactAvatar({
           onError={() => setImageError(true)}
         />
       ) : (
-        <span>
-          {contact.name.charAt(0).toUpperCase()}
-        </span>
+        contact.id.startsWith("all-") ? (
+          <Users aria-hidden="true" size={size === "size-11" ? 20 : 22} />
+        ) : (
+          <span>{contact.name.charAt(0).toUpperCase()}</span>
+        )
       )}
     </div>
   );
@@ -240,7 +241,6 @@ export default function AdminDirectMessageWorkspace({
 
   const adminId = authorizedAdminId;
 
-  const [contacts, setContacts] = useState<Contact[]>([]);
   const [selectedContact, setSelectedContact] =
     useState<Contact | null>(null);
 
@@ -308,21 +308,14 @@ export default function AdminDirectMessageWorkspace({
       }
 
       const groupName = isCustomerChat ? "All customers" : "All users";
-      const loadedContacts: Contact[] = recipientIds.length
-        ? [
-            {
-              id: `all-${audience}`,
-              name: groupName,
-              email: `${recipientIds.length} recipients`,
-              avatar: null,
-              role: "Role-based broadcast",
-              recipientIds,
-            },
-          ]
-        : [];
-
-      setContacts(loadedContacts);
-      setSelectedContact(loadedContacts[0] ?? null);
+      setSelectedContact({
+        id: `all-${audience}`,
+        name: groupName,
+        email: `${recipientIds.length} recipients`,
+        avatar: null,
+        recipientIds,
+      });
+      setMobileChatOpen(true);
     } catch (error: unknown) {
       setContactsError(getErrorMessage(error));
     } finally {
@@ -344,51 +337,42 @@ export default function AdminDirectMessageWorkspace({
         let messageRows: DatabaseRow[] = [];
         let receiptRows: DatabaseRow[] = [];
 
-        if (isCustomerChat) {
-          const [messagesResult, receiptsResult] = await Promise.all([
-            supabase
-              .from("customer_messages")
-              .select("id,content,sender_id,created_at,pdf_image,customer_id")
-              .in("customer_id", contact.recipientIds)
-              .order("created_at", { ascending: true }),
-            supabase
-              .from("customer_message_reads")
-              .select("message_id,is_read")
-              .in("customer_id", contact.recipientIds),
-          ]);
+        const messageTable = isCustomerChat
+          ? "customer_messages"
+          : "user_messages";
+        const messageResult = await supabase
+          .from(messageTable)
+          .select("id,content,created_at,pdf_image")
+          .order("created_at", { ascending: true });
+        if (messageResult.error) throw messageResult.error;
+        messageRows = (messageResult.data ?? []) as unknown as DatabaseRow[];
 
-          if (messagesResult.error) throw messagesResult.error;
-          if (receiptsResult.error) throw receiptsResult.error;
-
-          messageRows = (messagesResult.data ?? []) as unknown as DatabaseRow[];
-          receiptRows = (receiptsResult.data ?? []) as unknown as DatabaseRow[];
-        } else {
-          const [messagesResult, receiptsResult] = await Promise.all([
-            supabase
-              .from("user_messages")
-              .select("id,content,sender_id,created_at,pdf_image,user_id")
-              .in("user_id", contact.recipientIds)
-              .order("created_at", { ascending: true }),
-            supabase
-              .from("user_message_reads")
-              .select("message_id,is_read")
-              .in("user_id", contact.recipientIds),
-          ]);
-
-          if (messagesResult.error) throw messagesResult.error;
-          if (receiptsResult.error) throw receiptsResult.error;
-
-          messageRows = (messagesResult.data ?? []) as unknown as DatabaseRow[];
-          receiptRows = (receiptsResult.data ?? []) as unknown as DatabaseRow[];
+        if (contact.recipientIds.length > 0) {
+          const receiptTable = isCustomerChat
+            ? "customer_message_reads"
+            : "user_message_reads";
+          const recipientColumn = isCustomerChat ? "customer_id" : "user_id";
+          const receiptResult = await supabase
+            .from(receiptTable)
+            .select(`message_id,${recipientColumn},is_read`)
+            .in(recipientColumn, contact.recipientIds);
+          if (receiptResult.error) throw receiptResult.error;
+          receiptRows = (receiptResult.data ?? []) as unknown as DatabaseRow[];
         }
 
-        const receiptMap = new Map<string, boolean>();
+        const receiptMap = new Map<string, Set<string>>();
 
         for (const receipt of receiptRows) {
-          receiptMap.set(
-            readString(receipt, "message_id"),
-            receipt.is_read === true
+          if (receipt.is_read !== true) continue;
+          const messageId = readString(receipt, "message_id");
+          const recipientId = readString(
+            receipt,
+            isCustomerChat ? "customer_id" : "user_id"
           );
+          if (!messageId || !recipientId) continue;
+          const readRecipients = receiptMap.get(messageId) ?? new Set<string>();
+          readRecipients.add(recipientId);
+          receiptMap.set(messageId, readRecipients);
         }
 
         const signedUrls = new Map<string, Promise<string | null>>();
@@ -431,19 +415,20 @@ export default function AdminDirectMessageWorkspace({
             }
 
             const id = readString(row, "id");
-            const senderId = readString(row, "sender_id");
+            const readCount = receiptMap.get(id)?.size ?? 0;
+            const recipientCount = contact.recipientIds.length;
 
             return {
               id,
               content: readString(row, "content"),
-              senderId,
+              senderId: adminId,
               createdAt: readString(row, "created_at"),
               pdfPath: path || null,
               pdfUrl,
               attachmentKind: path ? getAttachmentKind(path) : null,
-              isRead: receiptMap.get(id) ?? false,
-              readCount: receiptMap.get(id) === true ? 1 : 0,
-              recipientCount: 1,
+              isRead: recipientCount > 0 && readCount >= recipientCount,
+              readCount,
+              recipientCount,
             };
           })
         );
@@ -463,8 +448,10 @@ export default function AdminDirectMessageWorkspace({
 
           if (existing) {
             existing.readCount += message.readCount;
-            existing.recipientCount += 1;
-            existing.isRead = existing.readCount === existing.recipientCount;
+            existing.recipientCount = contact.recipientIds.length;
+            existing.isRead =
+              existing.recipientCount > 0 &&
+              existing.readCount >= existing.recipientCount;
           } else {
             groupedMessages.set(groupKey, { ...message });
           }
@@ -569,18 +556,6 @@ export default function AdminDirectMessageWorkspace({
 
 
   /* =======================================================
-     SELECT CONTACT
-  ======================================================= */
-
-  function openConversation(contact: Contact) {
-    setSelectedContact(contact);
-    setMobileChatOpen(true);
-    setMessagesError("");
-    setSuccessMessage("");
-  }
-
-
-  /* =======================================================
      SELECT ATTACHMENT
   ======================================================= */
 
@@ -671,30 +646,21 @@ export default function AdminDirectMessageWorkspace({
       const messagePayload = {
         content: text,
         pdf_image: uploadedPath,
-        sender_id: adminId,
         created_at: new Date().toISOString(),
       };
 
       if (isCustomerChat) {
+        const broadcast: CustomerMessageInsert = messagePayload;
         const { error } = await supabase
           .from("customer_messages")
-          .insert(
-            recipientIds.map((customerId) => ({
-              ...messagePayload,
-              customer_id: customerId,
-            }))
-          );
+          .insert(broadcast);
 
         if (error) throw error;
       } else {
+        const broadcast: UserMessageInsert = messagePayload;
         const { error } = await supabase
           .from("user_messages")
-          .insert(
-            recipientIds.map((recipientId) => ({
-              ...messagePayload,
-              user_id: recipientId,
-            }))
-          );
+          .insert(broadcast);
 
         if (error) throw error;
       }
@@ -832,107 +798,41 @@ export default function AdminDirectMessageWorkspace({
         </div>
 
 
-        {/* Contacts */}
-
-        <div className="min-h-0 flex-1 overflow-y-auto">
-
-          {loadingContacts ? (
-            <div className="space-y-3 p-4">
-              {Array.from({ length: 7 }).map((_, index) => (
-                <div
-                  key={index}
-                  className="flex animate-pulse items-center gap-3"
-                >
-                  <div className="size-12 rounded-full bg-slate-200 dark:bg-[#245447]" />
-
-                  <div className="flex-1 space-y-2">
-                    <div className="h-3 w-32 rounded bg-slate-200 dark:bg-[#245447]" />
-                    <div className="h-2.5 w-20 rounded bg-slate-100 dark:bg-[#245447]/60" />
-                  </div>
-                </div>
-              ))}
-            </div>
-          ) : contactsError ? (
-            <div className="p-6 text-center">
-              <p className="text-sm font-semibold text-rose-500">
-                Unable to load contacts
-              </p>
-
-              <p className="mt-2 text-xs text-slate-500 dark:text-slate-400">
-                {contactsError}
-              </p>
-
-              <button
-                type="button"
-                onClick={() => void loadContacts()}
-                className="mt-4 rounded-lg bg-emerald-600 px-4 py-2 text-xs font-semibold text-white"
-              >
-                Try again
-              </button>
-            </div>
-          ) : contacts.length === 0 ? (
-            <div className="flex h-full flex-col items-center justify-center px-6 text-center">
-
-              <div className="flex size-16 items-center justify-center rounded-full bg-emerald-50 text-emerald-600 dark:bg-[#064E3B] dark:text-emerald-300">
-                <Users size={26} />
+        <div className="flex flex-1 items-start p-5">
+          <div className="w-full rounded-2xl border border-emerald-100 bg-emerald-50/70 p-4 dark:border-[#245447] dark:bg-[#071C17]">
+            <div className="flex items-center gap-3">
+              <span className="grid size-10 shrink-0 place-items-center rounded-full bg-emerald-100 text-emerald-700 dark:bg-[#064E3B] dark:text-emerald-300">
+                {isCustomerChat ? <Users size={19} /> : <MessageCircle size={19} />}
+              </span>
+              <div className="min-w-0">
+                <p className="truncate text-sm font-semibold">
+                  {selectedContact?.name ?? (isCustomerChat ? "All customers" : "All users")}
+                </p>
+                <p className="text-xs text-slate-500 dark:text-emerald-100/60">
+                  {loadingContacts
+                    ? "Loading group..."
+                    : `${selectedContact?.recipientIds.length ?? 0} recipients`}
+                </p>
               </div>
-
-              <h3 className="mt-4 text-sm font-semibold">
-                No recipients found
-              </h3>
-
-              <p className="mt-1 text-xs text-slate-500 dark:text-emerald-100/60">
-                There are currently no available recipients.
-              </p>
-
             </div>
-          ) : (
-            contacts.map((contact) => {
-              const active = selectedContact?.id === contact.id;
-
-              return (
+            <p className="mt-4 text-xs leading-5 text-slate-600 dark:text-emerald-100/70">
+              One broadcast is delivered to everyone with the selected role. Recipients can read it but cannot reply.
+            </p>
+            {contactsError && (
+              <div className="mt-4">
+                <p className="text-xs text-rose-600 dark:text-rose-300" role="alert">
+                  {contactsError}
+                </p>
                 <button
                   type="button"
-                  key={contact.id}
-                  onClick={() => openConversation(contact)}
-                  className={`flex w-full items-center gap-3 border-b border-slate-100 px-4 py-4 text-left transition dark:border-[#245447]/70 ${
-                    active
-                      ? "bg-emerald-50 dark:bg-[#064E3B]/60"
-                      : "hover:bg-slate-50 dark:hover:bg-[#064E3B]/30"
-                  }`}
+                  onClick={() => void loadContacts()}
+                  className="mt-3 rounded-lg bg-emerald-600 px-3 py-2 text-xs font-semibold text-white"
                 >
-
-                  <ContactAvatar contact={contact} />
-
-                  <div className="min-w-0 flex-1">
-
-                    <div className="flex items-center justify-between gap-2">
-
-                      <p className="truncate text-sm font-semibold">
-                        {contact.name}
-                      </p>
-
-                      {active && (
-                        <span className="size-2 shrink-0 rounded-full bg-emerald-500" />
-                      )}
-
-                    </div>
-
-                    <p className="mt-1 truncate text-xs text-slate-500 dark:text-emerald-100/60">
-                      {contact.email || formatRole(contact.role)}
-                    </p>
-
-                    <p className="mt-1 truncate text-[10px] font-medium uppercase tracking-wider text-emerald-600 dark:text-emerald-400">
-                      {formatRole(contact.role)}
-                    </p>
-
-                  </div>
-
+                  Try again
                 </button>
-              );
-            })
-          )}
-
+              </div>
+            )}
+          </div>
         </div>
 
       </aside>
@@ -1027,7 +927,7 @@ export default function AdminDirectMessageWorkspace({
                   </p>
 
                   <p className="mt-1 text-[10px] leading-5 text-slate-500 dark:text-emerald-100/60">
-                    Messages sent here are delivered to every eligible recipient in this group.
+                    Read-only broadcast · Delivered to all eligible group members.
                   </p>
 
                 </div>
@@ -1306,7 +1206,7 @@ export default function AdminDirectMessageWorkspace({
                       value={draft}
                       onChange={(event) => setDraft(event.target.value)}
                       onKeyDown={handleComposerKeyDown}
-                      placeholder="Type a message..."
+                      placeholder={`Broadcast to all ${isCustomerChat ? "customers" : "users"}...`}
                       rows={1}
                       maxLength={5000}
                       className="max-h-32 min-h-6 w-full resize-y bg-transparent py-1 text-[13px] leading-6 outline-none placeholder:text-slate-400 dark:text-white"
@@ -1377,7 +1277,9 @@ export default function AdminDirectMessageWorkspace({
             </h2>
 
             <p className="mt-2 max-w-sm text-sm leading-6 text-slate-500 dark:text-emerald-100/60">
-              Select the {isCustomerChat ? "customer" : "platform user"} broadcast group to message all recipients at once.
+              {loadingContacts
+                ? "Opening the broadcast group..."
+                : contactsError || "Opening the broadcast group..."}
             </p>
 
             <div className="mt-6 flex items-center gap-2 rounded-full border border-emerald-100 bg-white px-4 py-2 text-xs font-medium text-emerald-700 dark:border-[#245447] dark:bg-[#102820] dark:text-emerald-300">

@@ -11,8 +11,6 @@ type MessageRow = {
   content: string | null;
   created_at: string;
   pdf_image: string | null;
-  sender_id: string;
-  customer_id?: string;
 };
 
 type ReadMessage = MessageRow & {
@@ -70,7 +68,7 @@ export default function LiveMessageCenter({
       const version = ++refreshVersion;
 
       try {
-        if (audience === "customer" && recipientIds.length === 0) {
+        if (recipientIds.length === 0) {
           if (active && version === refreshVersion) {
             setMessages([]);
             setUnreadCount(0);
@@ -84,21 +82,14 @@ export default function LiveMessageCenter({
           audience === "user"
             ? supabase
                 .from("user_messages")
-                .select("id,content,created_at,pdf_image,sender_id", {
+                .select("id,content,created_at,pdf_image", {
                   count: "exact",
                 })
-                .eq("user_id", userId)
-                .neq("sender_id", userId)
                 .order("created_at", { ascending: false })
                 .limit(20)
             : supabase
                 .from("customer_messages")
-                .select(
-                  "id,content,created_at,pdf_image,sender_id,customer_id",
-                  { count: "exact" }
-                )
-                .in("customer_id", recipientIds)
-                .neq("sender_id", userId)
+                .select("id,content,created_at,pdf_image", { count: "exact" })
                 .order("created_at", { ascending: false })
                 .limit(20);
 
@@ -153,7 +144,7 @@ export default function LiveMessageCenter({
         const recipientIdByMessageId = new Map(
           rows.map((row) => [
             row.id,
-            audience === "user" ? userId : row.customer_id ?? "",
+            audience === "user" ? userId : recipientIds[0] ?? "",
           ])
         );
 
@@ -205,7 +196,9 @@ export default function LiveMessageCenter({
         const { data, error } = await supabase
           .from("customers")
           .select("id")
-          .eq("user_id", userId);
+          .eq("user_id", userId)
+          .order("id", { ascending: true })
+          .limit(1);
 
         if (error) throw error;
         recipientIds = (data ?? [])
@@ -232,7 +225,6 @@ export default function LiveMessageCenter({
               event: "*",
               schema: "public",
               table: messageTable,
-              filter: `${participantColumn}=eq.${recipientId}`,
             },
             scheduleRefresh
           )
@@ -366,7 +358,7 @@ export default function LiveMessageCenter({
   return (
     <div className="relative">
       <button
-        aria-label={`Messages, ${unreadCount} unread`}
+        aria-label={`Broadcast messages, ${unreadCount} unread`}
         aria-expanded={open}
         className="relative grid size-10 place-items-center rounded-xl text-[var(--muted)] transition hover:bg-[var(--background)] hover:text-[var(--brand-primary)]"
         onClick={() => setOpen((current) => !current)}
@@ -382,7 +374,7 @@ export default function LiveMessageCenter({
 
       {open && (
         <section
-          aria-label="Recent messages"
+          aria-label="Recent broadcast messages"
           className="absolute right-0 top-[calc(100%+0.75rem)] z-50 w-[min(22rem,calc(100vw-2rem))] overflow-hidden rounded-2xl border border-[var(--border)] bg-[var(--surface)] shadow-xl"
           ref={panelRef}
         >
@@ -390,7 +382,7 @@ export default function LiveMessageCenter({
             <div className="flex items-center gap-2">
               <Bell aria-hidden="true" className="text-[var(--brand-primary)]" size={17} />
               <h2 className="text-sm font-semibold text-[var(--foreground)]">
-                Messages
+                Broadcast alerts
               </h2>
             </div>
             <span className="rounded-full bg-[var(--brand-soft)] px-2 py-1 text-[11px] font-semibold text-[var(--brand-deep)] dark:bg-[var(--brand-deep)] dark:text-[var(--brand-accent)]">
